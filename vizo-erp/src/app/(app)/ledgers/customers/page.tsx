@@ -138,7 +138,7 @@ export default function CustomerLedgersPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "Money" }, { label: "Customer Ledgers" }]}
+        breadcrumbs={[{ label: "Account" }, { label: "Customer Ledgers" }]}
         title="Customer Ledgers"
         subtitle={data
           ? `${data.total.toLocaleString()} account${data.total === 1 ? "" : "s"} · ${formatMoney(data.totalReceivable)} receivable`

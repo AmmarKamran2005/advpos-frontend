@@ -320,7 +320,7 @@ export default function ExpenseSheetsPage() {
       </div>
 
       <FilterBar
-        searchPlaceholder="Sheet number, vendor or description…"
+        searchPlaceholder="Sheet number, head or description…"
         searchValue={search}
         onSearchChange={setSearch}
         chips={chips}

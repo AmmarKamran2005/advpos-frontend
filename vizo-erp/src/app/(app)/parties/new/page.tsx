@@ -437,8 +437,10 @@ export default function NewPartyPage() {
                   <h3 className="text-sm font-semibold text-navy-900 dark:text-white mb-3">Party Type <span className="text-danger">*</span></h3>
                   <FormField control={form.control} name="type" render={({ field }) => (
                     <FormItem>
-                      <div className="grid grid-cols-3 gap-3">
-                        {(["CUSTOMER", "SUPPLIER", "BOTH"] as const).map((t) => (
+                      {/* Customer or supplier only -- "Customer & Supplier" is no
+                          longer offered for a new party (the owner, 8 Nov). */}
+                      <div className="grid grid-cols-2 gap-3">
+                        {(["CUSTOMER", "SUPPLIER"] as const).map((t) => (
                           <button
                             key={t}
                             type="button"
@@ -451,12 +453,11 @@ export default function NewPartyPage() {
                             )}
                           >
                             <div className="text-sm font-semibold text-navy-900 dark:text-white">
-                              {t === "BOTH" ? "Customer & Supplier" : t.charAt(0) + t.slice(1).toLowerCase()}
+                              {t.charAt(0) + t.slice(1).toLowerCase()}
                             </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                               {t === "CUSTOMER" && "We sell to them"}
                               {t === "SUPPLIER" && "We buy from them"}
-                              {t === "BOTH" && "Bidirectional relationship"}
                             </div>
                           </button>
                         ))}

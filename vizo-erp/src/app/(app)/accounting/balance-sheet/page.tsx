@@ -86,7 +86,7 @@ export default function BalanceSheetPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "Money", href: "/accounting/coa" }, { label: "Balance Sheet" }]}
+        breadcrumbs={[{ label: "Account", href: "/accounting/coa" }, { label: "Balance Sheet" }]}
         title="Balance Sheet"
         subtitle={`Financial position as of ${asOf}`}
         actions={

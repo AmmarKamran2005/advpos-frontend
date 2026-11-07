@@ -5,7 +5,6 @@ import { Trash2, Lock, Plus, ChevronsUpDown } from "lucide-react";
 import { Card, CardBody } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SelectNative } from "@/components/ui/select-native";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from "@/components/ui/command";
 import { formatMoney } from "@/lib/format";
@@ -21,11 +20,12 @@ import { cn } from "@/lib/utils";
  * searchable account picker, and a "+ Add row" button under it. There is no
  * payment method (the owner, 1 Nov): the paid-from account says cash or bank.
  *
- * The Vendor cell picks a VENDOR ACCOUNT ("XYZ Electric", under 2170 Expense
- * Vendors) or opens a new one on the spot; a plain name still works. A line
- * paid to a vendor account shows on that vendor's ledger once the day is
- * approved. A head that is somebody's salary account says whose -- that line
- * lands on their staff ledger (the owner, 1 Nov).
+ * EVERY ACCOUNT ON BOTH SIDES (the owner, 8 Nov). The Expense head and Paid
+ * from cells offer every account of the chart, every customer and supplier and
+ * every member of staff, grouped -- Paid from leads with Cash on Hand, Meezan
+ * and Faysal, the head with the Expenses group. No vendor column: vendors are
+ * gone. A head that is somebody's salary account says whose -- that line lands
+ * on their staff ledger (the owner, 1 Nov).
  *
  *   - Tab moves right (the browser's own order). Enter does too; Enter in the
  *     last cell of the last row adds the next row, the way the old book moved
@@ -43,21 +43,39 @@ import { cn } from "@/lib/utils";
  * The page owns the rows; this component only draws them and reports edits.
  */
 
-export type Head = { id: number; code: string; name: string; staffName?: string | null };
-export type VendorAccount = { id: number; code: string; name: string };
-export type PaidFromAccount = { id: number; code: string; name: string };
+/**
+ * One choice in an account cell -- GET /expense-sheets/lookups. `key` is
+ * "a:{accountId}", "p:{partyId}" (a customer or supplier on its control
+ * account) or "s:{staffId}" (a member of staff on 2140).
+ */
+export type AccountOption = {
+  key: string; label: string; group: string; accountId: number;
+  partyId: number | null; staffId: number | null; hint: string;
+  /** For a head: whose salary account it is, if anybody's. */
+  staffName?: string | null;
+};
+
+/** One side of a line: the account, and the person on it if any. */
+export type Side = { accountId: number; partyId: number | null; staffId: number | null };
+
+export function sideKey(s: Side) {
+  return s.partyId ? `p:${s.partyId}` : s.staffId ? `s:${s.staffId}` : s.accountId ? `a:${s.accountId}` : "";
+}
+
+export function sideOf(o: AccountOption): Side {
+  return { accountId: o.accountId, partyId: o.partyId, staffId: o.staffId };
+}
+
+export const EMPTY_SIDE: Side = { accountId: 0, partyId: null, staffId: null };
 
 export type GridRow = {
   /** Stable React key -- the line id for a saved line, a random one for a new row. */
   key: string;
   id?: number;
   expenseNo?: string;
-  expenseAccountId: number;
+  head: Side;
   description: string;
-  vendorName: string;
-  /** The vendor account picked, when one was (else the name is free text). */
-  vendorAccountId?: number | null;
-  paidFromAccountId: number;
+  paid: Side;
   /** Kept as typed, so "12." is not rewritten to "12" under the cursor. */
   amount: string;
   /** Already in the ledger on its own (a pre-sheet expense): shown, never edited. */
@@ -65,17 +83,17 @@ export type GridRow = {
   /** Reversed on its own before sheets existed: printed struck through, not counted. */
   excluded?: boolean;
   /** Names as the API sent them, for read-only rows. */
-  head?: string;
+  headName?: string;
   headCode?: string;
   paidFrom?: string;
   status?: string;
 };
 
-export type Field = "expenseAccountId" | "description" | "vendorName" | "paidFromAccountId" | "amount" | "row";
+export type Field = "expenseAccountId" | "description" | "paidFromAccountId" | "amount" | "row";
 export type RowErrors = Partial<Record<Field, string>>;
 
 /* The cells a cursor can stop in, in reading order. */
-const COLS: Exclude<Field, "row">[] = ["expenseAccountId", "description", "vendorName", "paidFromAccountId", "amount"];
+const COLS: Exclude<Field, "row">[] = ["expenseAccountId", "description", "paidFromAccountId", "amount"];
 
 export function newRowKey() {
   return `n${Math.random().toString(36).slice(2, 10)}`;
@@ -88,18 +106,17 @@ export function parseAmount(s: string): number {
 
 /** Nothing typed into it: a fresh row, or one cleared out. */
 export function isBlank(r: GridRow) {
-  return !r.id && !r.expenseAccountId && !r.description.trim() && !r.vendorName.trim() && !r.vendorAccountId && !r.amount.trim();
+  return !r.id && !r.head.accountId && !r.description.trim() && !r.amount.trim();
 }
 
 /** The same rules the API applies, so a mistake is caught while typing. */
 export function validateRow(r: GridRow): RowErrors {
   if (r.locked || isBlank(r)) return {};
   const e: RowErrors = {};
-  if (!r.expenseAccountId) e.expenseAccountId = "Pick an expense head";
-  if (!r.vendorName.trim() && !r.vendorAccountId) e.vendorName = "Who was paid?";
-  else if (r.vendorName.trim().length > 150) e.vendorName = "Keep the vendor under 150 characters";
+  if (!r.head.accountId) e.expenseAccountId = "Pick an expense head";
   if (r.description.length > 500) e.description = "Keep the description under 500 characters";
-  if (!r.paidFromAccountId) e.paidFromAccountId = "Pick the account it was paid from";
+  if (!r.paid.accountId) e.paidFromAccountId = "Pick the account it was paid from";
+  else if (sideKey(r.paid) === sideKey(r.head)) e.paidFromAccountId = "It cannot be paid from the account it is booked to";
   const amount = parseAmount(r.amount);
   if (!r.amount.trim() || amount <= 0) e.amount = "Enter an amount above zero";
   return e;
@@ -110,53 +127,36 @@ export function ExpenseGrid({
   editable,
   heads,
   paidFrom,
-  vendors,
-  vendorAccounts = [],
-  onCreateVendor,
   errors,
   showAllErrors,
   onRowsChange,
   onClearError,
-  defaultPaidFromId,
+  defaultPaid,
 }: {
   rows: GridRow[];
   editable: boolean;
-  heads: Head[];
-  paidFrom: PaidFromAccount[];
-  vendors: string[];
-  vendorAccounts?: VendorAccount[];
-  /** Opens a vendor account under 2170 and returns it, or null when refused. */
-  onCreateVendor?: (name: string) => Promise<VendorAccount | null>;
+  heads: AccountOption[];
+  paidFrom: AccountOption[];
   /** Server-side refusals by row key. */
   errors: Record<string, RowErrors>;
   /** After Save is pressed every row shows its problems, visited or not. */
   showAllErrors: boolean;
   onRowsChange: (rows: GridRow[]) => void;
   onClearError: (rowKey: string, field: Field) => void;
-  defaultPaidFromId: number;
+  defaultPaid: Side;
 }) {
   const gridRef = React.useRef<HTMLDivElement>(null);
   /* Rows the cursor has left: only those show their own mistakes before Save,
      so a row is not painted red while it is still being typed. */
   const [visited, setVisited] = React.useState<Set<string>>(() => new Set());
 
-  const headById = React.useMemo(() => new Map(heads.map((h) => [h.id, h])), [heads]);
-  const paidById = React.useMemo(() => new Map(paidFrom.map((a) => [a.id, a])), [paidFrom]);
-
   /** An empty row paid from the same account as the row above it. */
   const blankRow = React.useCallback(
     (list: GridRow[]): GridRow => {
-      const prevPaid = [...list].reverse().find((r) => r.paidFromAccountId)?.paidFromAccountId ?? defaultPaidFromId;
-      return {
-        key: newRowKey(),
-        expenseAccountId: 0,
-        description: "",
-        vendorName: "",
-        paidFromAccountId: prevPaid,
-        amount: "",
-      };
+      const prevPaid = [...list].reverse().find((r) => r.paid.accountId)?.paid ?? defaultPaid;
+      return { key: newRowKey(), head: EMPTY_SIDE, description: "", paid: prevPaid, amount: "" };
     },
-    [defaultPaidFromId]
+    [defaultPaid]
   );
 
   function update(index: number, patch: Partial<GridRow>, field: Field) {
@@ -231,21 +231,20 @@ export function ExpenseGrid({
     <Card>
       <div ref={gridRef} className="overflow-x-auto">
 
-        <table className="w-full text-sm min-w-[56rem] table-fixed">
+        <table className="w-full text-sm min-w-[52rem] table-fixed">
           <thead className="bg-slate-50 dark:bg-navy-800 text-2xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
             <tr>
               <th className="px-2 py-2 text-left w-10">#</th>
-              <th className="px-2 py-2 text-left w-60">Expense head</th>
+              <th className="px-2 py-2 text-left w-64">Expense head</th>
               <th className="px-2 py-2 text-left">Description</th>
-              <th className="px-2 py-2 text-left w-44">Vendor</th>
-              <th className="px-2 py-2 text-left w-48">Paid from</th>
+              <th className="px-2 py-2 text-left w-60">Paid from</th>
               <th className="px-2 py-2 text-right w-36">Amount</th>
               <th className="px-2 py-2 w-10" />
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <tr><td colSpan={8} className="px-3 py-3 text-center text-xs text-slate-400">No expenses on this day.</td></tr>
+              <tr><td colSpan={6} className="px-3 py-3 text-center text-xs text-slate-400">No expenses on this day.</td></tr>
             )}
             {rows.map((r, i) => {
               const blank = isBlank(r);
@@ -278,22 +277,22 @@ export function ExpenseGrid({
                     <td className={readOnly ? "px-2 py-2" : "px-2 py-1.5"}>
                       {readOnly ? (
                         <span className="font-medium text-navy-900 dark:text-white">
-                          {r.head ?? headById.get(r.expenseAccountId)?.name ?? "—"}
+                          {r.headName ?? heads.find((h) => h.key === sideKey(r.head))?.label ?? "—"}
                           {r.expenseNo && <span className="block text-2xs tabular text-slate-400">{r.expenseNo}</span>}
                         </span>
                       ) : (
-                        <HeadPicker
+                        <OptionPicker
                           cell={`${i}-0`}
-                          heads={heads}
-                          value={r.expenseAccountId}
-                          /* An old line booked to something that is not an
-                             expense head keeps its name visible until it is
-                             corrected. */
-                          strayName={r.expenseAccountId > 0 && !headById.has(r.expenseAccountId)
-                            ? `${r.head ?? "Not an expense head"} — change this` : null}
+                          options={heads}
+                          value={sideKey(r.head)}
+                          /* A line booked to an account that is not offered any
+                             more keeps its name visible until it is changed. */
+                          strayName={r.head.accountId && !heads.some((h) => h.key === sideKey(r.head))
+                            ? `${r.headName ?? "Closed account"} — change this` : null}
+                          placeholder="Choose head…"
                           invalid={!!errs.expenseAccountId}
                           label={`Expense head, line ${i + 1}`}
-                          onChange={(id) => { update(i, { expenseAccountId: id }, "expenseAccountId"); focusCell(i, 1); }}
+                          onChange={(o) => { update(i, { head: sideOf(o) }, "expenseAccountId"); focusCell(i, 1); }}
                         />
                       )}
                     </td>
@@ -314,42 +313,20 @@ export function ExpenseGrid({
                       )}
                     </td>
 
-                    {/* vendor */}
-                    <td className={readOnly ? "px-2 py-2 text-slate-700 dark:text-slate-200" : "px-2 py-1.5"}>
-                      {readOnly ? (
-                        <span>
-                          {r.vendorName || "—"}
-                          {r.vendorAccountId && <span className="block text-2xs text-info-dark dark:text-info-light">vendor account</span>}
-                        </span>
-                      ) : (
-                        <VendorPicker
-                          cell={`${i}-2`}
-                          label={`Vendor, line ${i + 1}`}
-                          invalid={!!errs.vendorName}
-                          name={r.vendorName}
-                          accountId={r.vendorAccountId ?? null}
-                          accounts={vendorAccounts}
-                          pastNames={vendors}
-                          onCreate={onCreateVendor}
-                          onChange={(name, accountId) => { update(i, { vendorName: name, vendorAccountId: accountId }, "vendorName"); focusCell(i, 3); }}
-                        />
-                      )}
-                    </td>
-
                     {/* paid from */}
                     <td className={readOnly ? "px-2 py-2 text-slate-700 dark:text-slate-200" : "px-2 py-1.5"}>
-                      {readOnly ? (r.paidFrom ?? paidById.get(r.paidFromAccountId)?.name ?? "—") : (
-                        <SelectNative
-                          data-cell={`${i}-3`}
-                          aria-label={`Paid from, line ${i + 1}`}
-                          aria-invalid={!!errs.paidFromAccountId}
-                          value={r.paidFromAccountId || ""}
-                          onChange={(e) => update(i, { paidFromAccountId: Number(e.target.value) || 0 }, "paidFromAccountId")}
-                          onKeyDown={(e) => onKeyDown(e, i, 3)}
-                        >
-                          <option value="">Choose…</option>
-                          {paidFrom.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
-                        </SelectNative>
+                      {readOnly ? (r.paidFrom ?? paidFrom.find((o) => o.key === sideKey(r.paid))?.label ?? "—") : (
+                        <OptionPicker
+                          cell={`${i}-2`}
+                          options={paidFrom}
+                          value={sideKey(r.paid)}
+                          strayName={r.paid.accountId && !paidFrom.some((o) => o.key === sideKey(r.paid))
+                            ? `${r.paidFrom ?? "Closed account"} — change this` : null}
+                          placeholder="Paid from…"
+                          invalid={!!errs.paidFromAccountId}
+                          label={`Paid from, line ${i + 1}`}
+                          onChange={(o) => { update(i, { paid: sideOf(o) }, "paidFromAccountId"); focusCell(i, 3); }}
+                        />
                       )}
                     </td>
 
@@ -362,7 +339,7 @@ export function ExpenseGrid({
                         </span>
                       ) : (
                         <Input
-                          data-cell={`${i}-4`}
+                          data-cell={`${i}-3`}
                           aria-label={`Amount, line ${i + 1}`}
                           aria-invalid={!!errs.amount}
                           inputMode="decimal"
@@ -376,7 +353,7 @@ export function ExpenseGrid({
                             const [whole, frac] = v.split(".");
                             update(i, { amount: frac !== undefined ? `${whole}.${frac.slice(0, 2)}` : whole }, "amount");
                           }}
-                          onKeyDown={(e) => onKeyDown(e, i, 4)}
+                          onKeyDown={(e) => onKeyDown(e, i, 3)}
                         />
                       )}
                     </td>
@@ -400,7 +377,7 @@ export function ExpenseGrid({
                   {messages.length > 0 && (
                     <tr className="bg-danger/5">
                       <td />
-                      <td colSpan={7} className="px-2 pb-2 text-xs text-danger" role="alert">{messages.join(" · ")}</td>
+                      <td colSpan={5} className="px-2 pb-2 text-xs text-danger" role="alert">{messages.join(" · ")}</td>
                     </tr>
                   )}
                 </React.Fragment>
@@ -425,22 +402,31 @@ export function ExpenseGrid({
   );
 }
 
-/** The expense-head cell: type a name or code, pick one -- the Voucher Book's account picker. */
-function HeadPicker({
-  cell, heads, value, strayName, invalid, label, onChange,
+/**
+ * An account cell: type a name or code, pick one -- grouped the way the API
+ * sends them (Cash & Bank, Customers, Suppliers, Staff, then the chart).
+ */
+function OptionPicker({
+  cell, options, value, strayName, placeholder, invalid, label, onChange,
 }: {
   cell: string;
-  heads: Head[];
-  value: number;
+  options: AccountOption[];
+  value: string;
   strayName: string | null;
+  placeholder: string;
   invalid: boolean;
   label: string;
-  onChange: (id: number) => void;
+  onChange: (o: AccountOption) => void;
 }) {
   const [open, setOpen] = React.useState(false);
-  const chosen = heads.find((h) => h.id === value) ?? null;
-  const text = chosen ? `${chosen.code} ${chosen.name}` : strayName;
-  const staff = chosen?.staffName;
+  const chosen = options.find((o) => o.key === value) ?? null;
+  const text = chosen ? chosen.label : strayName;
+  const groups = React.useMemo(() => {
+    const m = new Map<string, AccountOption[]>();
+    for (const o of options) m.set(o.group, [...(m.get(o.group) ?? []), o]);
+    return [...m.entries()];
+  }, [options]);
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -455,125 +441,32 @@ function HeadPicker({
           )}
         >
           <span className={cn("flex-1 truncate", text ? "text-navy-900 dark:text-white" : "text-slate-400")}>
-            {text ?? "Choose head…"}
+            {text ?? placeholder}
           </span>
-          {staff && <span className="text-2xs text-info-dark dark:text-info-light shrink-0">staff ledger</span>}
+          {chosen?.staffName && <span className="text-2xs text-info-dark dark:text-info-light shrink-0">staff ledger</span>}
+          {chosen && chosen.group !== "Expenses" && chosen.group !== "Cash & Bank" && (
+            <span className="text-2xs text-slate-400 shrink-0">{chosen.group}</span>
+          )}
           <ChevronsUpDown className="size-3.5 text-slate-400 shrink-0" />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-[min(92vw,26rem)] p-0" align="start">
+      <PopoverContent className="w-[min(92vw,28rem)] p-0" align="start">
         <Command>
           <CommandInput placeholder="Type a name or code…" />
-          <CommandList className="max-h-72">
+          <CommandList className="max-h-80">
             <CommandEmpty>None found.</CommandEmpty>
-            <CommandGroup>
-              {heads.map((h) => (
-                <CommandItem key={h.id} value={`${h.name} ${h.code} ${h.staffName ?? ""}`} onSelect={() => { onChange(h.id); setOpen(false); }}>
-                  <span className="flex-1 truncate text-sm">{h.name}</span>
-                  {h.staffName && <span className="text-2xs text-info-dark dark:text-info-light shrink-0">→ {h.staffName}&apos;s ledger</span>}
-                  <span className="text-2xs tabular text-slate-400 shrink-0">{h.code}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-/**
- * The vendor cell: pick a vendor account, open a new one from what was typed,
- * or keep a plain name (the owner, 1 Nov). A vendor account puts the line on
- * that vendor's ledger when the day is approved.
- */
-function VendorPicker({
-  cell, label, invalid, name, accountId, accounts, pastNames, onCreate, onChange,
-}: {
-  cell: string;
-  label: string;
-  invalid: boolean;
-  name: string;
-  accountId: number | null;
-  accounts: VendorAccount[];
-  pastNames: string[];
-  onCreate?: (name: string) => Promise<VendorAccount | null>;
-  onChange: (name: string, accountId: number | null) => void;
-}) {
-  const [open, setOpen] = React.useState(false);
-  const [typed, setTyped] = React.useState("");
-  const [creating, setCreating] = React.useState(false);
-  const account = accounts.find((a) => a.id === accountId) ?? null;
-  const shown = account?.name ?? name;
-  const t = typed.trim();
-  const exists = accounts.some((a) => a.name.toLowerCase() === t.toLowerCase());
-  const names = pastNames.filter((n) => !accounts.some((a) => a.name.toLowerCase() === n.toLowerCase()));
-
-  async function create() {
-    if (!onCreate || !t) return;
-    setCreating(true);
-    const made = await onCreate(t);
-    setCreating(false);
-    if (made) { onChange(made.name, made.id); setOpen(false); }
-  }
-
-  return (
-    <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) setTyped(""); }}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          data-cell={cell}
-          aria-label={invalid ? `${label} (required)` : label}
-          className={cn(
-            "w-full h-9 px-3 rounded-lg border bg-white dark:bg-navy-800 text-left text-sm flex items-center gap-2 transition-all",
-            "focus:outline-none focus:border-brand-yellow focus:shadow-glow-yellow hover:border-brand-yellow",
-            invalid ? "border-danger" : "border-slate-200 dark:border-navy-700"
-          )}
-        >
-          <span className={cn("flex-1 truncate", shown ? "text-navy-900 dark:text-white" : "text-slate-400")}>
-            {shown || "Paid to…"}
-          </span>
-          {account && <span className="text-2xs text-info-dark dark:text-info-light shrink-0">account</span>}
-          <ChevronsUpDown className="size-3.5 text-slate-400 shrink-0" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="w-[min(92vw,26rem)] p-0" align="start">
-        <Command>
-          <CommandInput placeholder="Type the vendor's name…" value={typed} onValueChange={setTyped} />
-          <CommandList className="max-h-72">
-            <CommandEmpty>{t ? "No vendor account by that name." : "No vendor accounts yet."}</CommandEmpty>
-            {accounts.length > 0 && (
-              <CommandGroup heading="Vendor accounts">
-                {accounts.map((a) => (
-                  <CommandItem key={a.id} value={`${a.name} ${a.code}`} onSelect={() => { onChange(a.name, a.id); setOpen(false); }}>
-                    <span className="flex-1 truncate text-sm">{a.name}</span>
-                    <span className="text-2xs tabular text-slate-400 shrink-0">{a.code}</span>
+            {groups.map(([group, list]) => (
+              <CommandGroup key={group} heading={group}>
+                {list.map((o) => (
+                  <CommandItem key={o.key} value={`${o.label} ${o.hint} ${o.group} ${o.staffName ?? ""}`}
+                    onSelect={() => { onChange(o); setOpen(false); }}>
+                    <span className="flex-1 truncate text-sm">{o.label}</span>
+                    {o.staffName && <span className="text-2xs text-info-dark dark:text-info-light shrink-0">→ {o.staffName}&apos;s ledger</span>}
+                    <span className="text-2xs tabular text-slate-400 shrink-0">{o.hint}</span>
                   </CommandItem>
                 ))}
               </CommandGroup>
-            )}
-            {names.length > 0 && (
-              <CommandGroup heading="Names used before (no account)">
-                {names.slice(0, 30).map((n) => (
-                  <CommandItem key={n} value={`name ${n}`} onSelect={() => { onChange(n, null); setOpen(false); }}>
-                    <span className="flex-1 truncate text-sm">{n}</span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )}
-            {t && !exists && (
-              <CommandGroup heading="New">
-                {onCreate && (
-                  <CommandItem value={`create ${t}`} onSelect={() => void create()} disabled={creating}>
-                    <Plus className="size-3.5 text-brand-yellow" />
-                    <span className="flex-1 truncate text-sm">Open vendor account &ldquo;{t}&rdquo;</span>
-                  </CommandItem>
-                )}
-                <CommandItem value={`plain ${t}`} onSelect={() => { onChange(t.slice(0, 150), null); setOpen(false); }}>
-                  <span className="flex-1 truncate text-sm text-slate-600 dark:text-slate-300">Use &ldquo;{t}&rdquo; as a name only</span>
-                </CommandItem>
-              </CommandGroup>
-            )}
+            ))}
           </CommandList>
         </Command>
       </PopoverContent>

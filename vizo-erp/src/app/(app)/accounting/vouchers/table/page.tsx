@@ -19,6 +19,7 @@ import { toast } from "@/components/ui/toaster";
 import { formatMoney } from "@/lib/format";
 import { isPastDate, PAST_DATE_MESSAGE, todayISO } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { AccountOptionGroups } from "@/components/accounting/account-options";
 import { API_BASE_URL, authHeader } from "@/components/providers/session-provider";
 
 /* ───────────────────────────────────────────────────────────────────────────
@@ -74,16 +75,18 @@ type Book = {
 };
 
 /* GET /accounting/lookups -- only the parts this page reads. */
-type LookupAccount = { id: number; code: string; name: string; isGroup: boolean; type: string };
+type LookupAccount = { id: number; code: string; name: string; isGroup: boolean; type: string; group: string };
 type LookupParty = { id: number; code: string; name: string; type: "CUSTOMER" | "SUPPLIER" | "BOTH" };
 type Lookups = {
   accounts: LookupAccount[];
   parties: LookupParty[];
+  /* Staff accounts beside customers and suppliers (the owner, 8 Nov). */
+  staff?: { id: number; code: string; name: string }[];
   locations: { id: number; name: string }[];
 };
 
-/** One choice in an account cell: a party, a ledger account, or a party on its control account. */
-type Pick = { key: string; label: string; hint: string; accountId: number | null; partyId: number | null };
+/** One choice in an account cell: a party, a member of staff, a ledger account, or a party on its control account. */
+type Pick = { key: string; label: string; hint: string; accountId: number | null; partyId: number | null; staffId?: number | null };
 
 /** A row being typed. Only the fields its code uses are sent. */
 type Draft = {
@@ -184,14 +187,18 @@ export default function VoucherBookPage() {
   const kindOf = React.useCallback((code: string) => codes.find((c) => c.code === code)?.kind ?? "receipt", [codes]);
 
   /* ── what each account cell may offer ── */
-  const cashBank = React.useMemo(
-    () => (lookups?.accounts ?? []).filter((a) => !a.isGroup && a.type === "Cash & Bank"),
-    [lookups]
-  );
+  /* Every account, grouped, Cash on Hand / Meezan / Faysal first (8 Nov). */
+  const allAccounts = React.useMemo(() => (lookups?.accounts ?? []).filter((a) => !a.isGroup), [lookups]);
+  const cashBank = React.useMemo(() => allAccounts.filter((a) => a.type === "Cash & Bank"), [allAccounts]);
   const partyPicks = React.useMemo<Pick[]>(
-    () => (lookups?.parties ?? []).map((p) => ({
-      key: `p:${p.id}`, label: p.name, hint: `${p.code} · ${p.type.toLowerCase()}`, accountId: null, partyId: p.id,
-    })),
+    () => [
+      ...(lookups?.parties ?? []).map((p) => ({
+        key: `p:${p.id}`, label: p.name, hint: `${p.code} · ${p.type.toLowerCase()}`, accountId: null, partyId: p.id,
+      })),
+      ...(lookups?.staff ?? []).map((s) => ({
+        key: `s:${s.id}`, label: s.name, hint: `${s.code} · staff`, accountId: null, partyId: null, staffId: s.id,
+      })),
+    ],
     [lookups]
   );
   /* A JV side: any postable account, or a party -- which lands on its control
@@ -278,6 +285,7 @@ export default function VoucherBookPage() {
       return {
         code: r.code, amount: Number(r.amount), particulars: r.particulars || null,
         partyId: find(partyPicks, r.party)?.partyId ?? null,
+        staffId: find(partyPicks, r.party)?.staffId ?? null,
         cashBankAccountId: r.cashBank || null,
       };
     });
@@ -417,7 +425,7 @@ export default function VoucherBookPage() {
                 const kind = kindOf(r.code);
                 const cashCell = (
                   <SelectNative value={r.cashBank || ""} onChange={(e) => setRow(r.uid, { cashBank: Number(e.target.value) })}>
-                    {cashBank.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+                    <AccountOptionGroups accounts={allAccounts} />
                   </SelectNative>
                 );
                 const partyCell = (

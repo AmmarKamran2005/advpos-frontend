@@ -161,7 +161,7 @@ export default function ConfirmCollectionsPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "Money" }, { label: "Confirm Collections" }]}
+        breadcrumbs={[{ label: "Account" }, { label: "Confirm Collections" }]}
         title="Confirm Collections"
         subtitle="Every invoiced order still owing, and the money reps say they hold — confirm it and the customer's account moves."
       />

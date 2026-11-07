@@ -99,7 +99,7 @@ export default function ImportCustomersPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "Money" }, { label: "Customer Ledgers", href: "/ledgers/customers" }, { label: "Import" }]}
+        breadcrumbs={[{ label: "Account" }, { label: "Customer Ledgers", href: "/ledgers/customers" }, { label: "Import" }]}
         title="Import customers"
         subtitle="Accounts and opening balances from the old system, from an Excel sheet."
         actions={<Button variant="ghost" size="md" className="gap-1.5" asChild><Link href="/ledgers/customers"><ArrowLeft />Back</Link></Button>}

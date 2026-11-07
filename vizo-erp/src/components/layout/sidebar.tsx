@@ -140,21 +140,23 @@ export function Sidebar({
         {/* Brand */}
         <div className="h-16 flex items-center gap-3 px-4 border-b border-slate-200 dark:border-navy-800 flex-shrink-0">
           <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
-            <div className="relative size-8 rounded-md overflow-hidden flex-shrink-0">
+            {/* The logo is a wide wordmark (368 x 182): it is fitted whole into
+                a 2:1 box rather than cropped into a square (the owner, 8 Nov). */}
+            <div className={cn("relative rounded-md overflow-hidden flex-shrink-0", collapsed ? "w-10 h-6" : "w-[88px] h-11")}>
               <Image
                 src="/vizo-logo.png"
                 alt={companyName || "Logo"}
                 fill
-                sizes="32px"
-                className="object-cover dark:hidden"
+                sizes="88px"
+                className="object-contain dark:hidden"
                 priority
               />
               <Image
                 src="/vizo-logo-dark.jpg"
                 alt={companyName || "Logo"}
                 fill
-                sizes="32px"
-                className="object-cover hidden dark:block"
+                sizes="88px"
+                className="object-contain hidden dark:block"
                 priority
               />
             </div>

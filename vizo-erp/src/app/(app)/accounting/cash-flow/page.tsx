@@ -76,7 +76,7 @@ export default function CashFlowPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "Money", href: "/accounting/coa" }, { label: "Cash Flow" }]}
+        breadcrumbs={[{ label: "Account", href: "/accounting/coa" }, { label: "Cash Flow" }]}
         title="Cash Movement"
         subtitle={`Money in and out of every cash and bank account — ${from} to ${to}`}
         actions={

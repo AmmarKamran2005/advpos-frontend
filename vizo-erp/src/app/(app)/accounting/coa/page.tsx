@@ -208,7 +208,7 @@ export default function COAPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "Money" }, { label: "Account List" }]}
+        breadcrumbs={[{ label: "Account" }, { label: "Account List" }]}
         title="Chart of Accounts"
         subtitle="Every account in the books, with its balance — add, rename, retire. Click an account for its ledger."
         actions={canEdit ? (

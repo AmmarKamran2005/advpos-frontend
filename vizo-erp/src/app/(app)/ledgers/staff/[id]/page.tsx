@@ -131,7 +131,7 @@ export default function StaffStatementPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "Money" }, { label: "Staff Ledgers", href: "/ledgers/staff" }, { label: st?.code ?? "…" }]}
+        breadcrumbs={[{ label: "Account" }, { label: "Staff Ledgers", href: "/ledgers/staff" }, { label: st?.code ?? "…" }]}
         title={st ? (
           <span className="flex items-center gap-2.5 flex-wrap">
             <span className="text-sm font-bold tabular px-2 py-0.5 rounded-md bg-navy-900 text-brand-yellow dark:bg-brand-yellow dark:text-navy-900">{st.code}</span>

@@ -198,10 +198,10 @@ export const navigation: NavNode[] = [
 
 
 
-  { type: "section", label: "Money", perms: ["money.view", "ledger.view"] },
+  { type: "section", label: "Account", perms: ["money.view", "ledger.view"] },
   {
     type: "group",
-    label: "Money",
+    label: "Account",
     icon: Wallet,
     match: "accounting",
     children: [

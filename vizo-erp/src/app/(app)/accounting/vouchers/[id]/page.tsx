@@ -31,6 +31,7 @@ import { toast } from "@/components/ui/toaster";
 import { cn } from "@/lib/utils";
 import { API_BASE_URL, authHeader, Can } from "@/components/providers/session-provider";
 import { JournalLink } from "@/components/accounting/journal-link";
+import { AccountOptionGroups } from "@/components/accounting/account-options";
 
 /* GET /accounting/vouchers/{id} */
 type Allocation = {
@@ -50,6 +51,8 @@ type Voucher = {
   locationId: number;
   location: string;
   partyId: number | null;
+  /** A member of staff in place of a party (database/49); partyName then holds their name. */
+  staffId: number | null;
   partyName: string | null;
   cashBankAccountId: number | null;
   cashBankAccount: string | null;
@@ -67,7 +70,7 @@ type Voucher = {
   allocations: Allocation[];
 };
 
-type LookupAccount = { id: number; code: string; name: string; isGroup: boolean; type: string };
+type LookupAccount = { id: number; code: string; name: string; isGroup: boolean; type: string; group: string };
 type LookupVoucherType = { id: number; code: string; name: string; isReceipt: boolean };
 type LookupRow = { id: number; name: string };
 type Lookups = {
@@ -168,8 +171,9 @@ export default function VoucherDetailPage() {
     void load();
   }, [load]);
 
+  /* Every account, grouped, Cash on Hand / Meezan / Faysal first (8 Nov). */
   const cashBankAccounts = React.useMemo(
-    () => (lookups?.accounts ?? []).filter((a) => !a.isGroup && a.type === "Cash & Bank"),
+    () => (lookups?.accounts ?? []).filter((a) => !a.isGroup),
     [lookups]
   );
 
@@ -191,6 +195,7 @@ export default function VoucherDetailPage() {
           voucherDate: values.voucherDate,
           locationId: values.locationId,
           partyId: voucher?.partyId ?? null,
+          staffId: voucher?.staffId ?? null,
           cashBankAccountId: values.cashBankAccountId,
           amount: values.amount,
           paymentProvider: values.paymentProvider?.trim() || null,
@@ -395,7 +400,7 @@ export default function VoucherDetailPage() {
                     <FormField control={form.control} name="cashBankAccountId" render={({ field }) => (
                       <FormItem><FormLabel required>{isReceipt ? "Received into" : "Paid from"}</FormLabel><FormControl>
                         <SelectNative {...field}>
-                          {cashBankAccounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+                          <AccountOptionGroups accounts={cashBankAccounts} />
                         </SelectNative>
                       </FormControl><FormMessage /></FormItem>
                     )} />
@@ -452,9 +457,11 @@ export default function VoucherDetailPage() {
                   <Meta label="Voucher Date" value={formatDate(v.date)} />
                   <Meta label="Type" value={`${v.type} — ${v.typeName}`} />
                   <Meta label="Location" value={v.location} />
-                  <Meta label="Party" value={
+                  <Meta label={v.staffId ? "Staff" : "Party"} value={
                     v.partyId && v.partyName
                       ? <Link href={`/parties/${v.partyId}`} className="underline underline-offset-2">{v.partyName}</Link>
+                      : v.staffId && v.partyName
+                      ? <Link href={`/ledgers/staff/${v.staffId}`} className="underline underline-offset-2">{v.partyName}</Link>
                       : "—"
                   } />
                   <Meta label={isReceipt ? "Received into" : "Paid from"} value={v.cashBankAccount ?? "—"} />
@@ -564,11 +571,11 @@ export default function VoucherDetailPage() {
                 {isReceipt ? (
                   <>
                     <div>DR &nbsp;{v.cashBankAccount ?? "Cash / Bank"} &nbsp;{formatMoney(v.amount)}</div>
-                    <div>CR &nbsp;Accounts Receivable &nbsp;{formatMoney(v.amount)}</div>
+                    <div>CR &nbsp;{v.staffId ? `Staff Payables — ${v.partyName ?? ""}` : "Accounts Receivable"} &nbsp;{formatMoney(v.amount)}</div>
                   </>
                 ) : (
                   <>
-                    <div>DR &nbsp;Accounts Payable &nbsp;{formatMoney(v.amount)}</div>
+                    <div>DR &nbsp;{v.staffId ? `Staff Payables — ${v.partyName ?? ""}` : "Accounts Payable"} &nbsp;{formatMoney(v.amount)}</div>
                     <div>CR &nbsp;{v.cashBankAccount ?? "Cash / Bank"} &nbsp;{formatMoney(v.amount)}</div>
                   </>
                 )}

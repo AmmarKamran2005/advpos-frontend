@@ -158,7 +158,7 @@ export default function CustomerStatementPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "Money" }, { label: "Customer Ledgers", href: "/ledgers/customers" }, { label: a?.code ?? "…" }]}
+        breadcrumbs={[{ label: "Account" }, { label: "Customer Ledgers", href: "/ledgers/customers" }, { label: a?.code ?? "…" }]}
         title={a ? (
           <span className="flex items-center gap-2.5 flex-wrap">
             <span className="text-sm font-bold tabular px-2 py-0.5 rounded-md bg-navy-900 text-brand-yellow dark:bg-brand-yellow dark:text-navy-900">{a.code}</span>

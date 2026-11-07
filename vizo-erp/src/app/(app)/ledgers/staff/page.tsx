@@ -108,7 +108,7 @@ export default function StaffLedgersPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "Money" }, { label: "Staff Ledgers" }]}
+        breadcrumbs={[{ label: "Account" }, { label: "Staff Ledgers" }]}
         title="Staff Ledgers"
         subtitle={data ? `${data.total} on the payroll · ${formatMoney(data.totalPayable)} owed to staff` : "Salary, advances and deductions, per person."}
         actions={

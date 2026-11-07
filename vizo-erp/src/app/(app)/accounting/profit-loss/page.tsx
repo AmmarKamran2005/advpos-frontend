@@ -80,7 +80,7 @@ export default function ProfitLossPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "Money", href: "/accounting/coa" }, { label: "Profit & Loss" }]}
+        breadcrumbs={[{ label: "Account", href: "/accounting/coa" }, { label: "Profit & Loss" }]}
         title="Profit & Loss"
         subtitle={`Posted income and expenses — ${from} to ${to}`}
         actions={

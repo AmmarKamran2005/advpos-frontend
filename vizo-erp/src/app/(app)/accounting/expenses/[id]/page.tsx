@@ -41,7 +41,6 @@ type Expense = {
   expenseAccount: string;
   paidFromAccount: string;
   amount: number;
-  vendorName: string;
   description: string | null;
   status: string;
   statusName: string;
@@ -149,7 +148,7 @@ export default function ExpenseDetailPage() {
             <StatusPill variant={STATUS_VARIANT[e.status] ?? "muted"}>{e.statusName}</StatusPill>
           </div>
         }
-        subtitle={`${formatDate(e.expenseDate)} · ${e.vendorName} · recorded by ${e.createdBy}`}
+        subtitle={`${formatDate(e.expenseDate)} · ${e.categoryName} · recorded by ${e.createdBy}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="ghost" asChild><Link href="/accounting/expenses"><ArrowLeft />Back</Link></Button>
@@ -189,7 +188,6 @@ export default function ExpenseDetailPage() {
                 <Meta label="Date"     icon={Calendar}  value={formatDate(e.expenseDate)} />
                 <Meta label="Location" icon={Building2} value={e.location} />
                 <Meta label="Category" icon={Tag}       value={e.categoryName || "—"} />
-                <Meta label="Vendor"   icon={Receipt}   value={e.vendorName} />
                 <Meta label="Expense account"           value={e.expenseAccount} />
                 <Meta label="Paid from" icon={Banknote} value={e.paidFromAccount} />
               </dl>
@@ -213,7 +211,7 @@ export default function ExpenseDetailPage() {
                 className="block p-3 border border-slate-200 dark:border-navy-700 rounded-lg hover:bg-slate-50 dark:hover:bg-navy-700"
               >
                 <div className="tabular text-sm font-semibold text-navy-900 dark:text-white">{e.entryNo}</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">{e.categoryName} — {e.vendorName}</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">{e.categoryName}{e.description ? ` — ${e.description}` : ""}</div>
               </JournalLink>
             ) : (
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">

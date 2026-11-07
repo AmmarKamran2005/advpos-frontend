@@ -133,7 +133,7 @@ export default function LedgersPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "Money" }, { label: "Ledgers" }]}
+        breadcrumbs={[{ label: "Account" }, { label: "Ledgers" }]}
         title="Ledgers"
         subtitle="Every account and where it stands. Click any row for its full history."
         actions={

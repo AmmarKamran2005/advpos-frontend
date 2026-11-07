@@ -28,11 +28,13 @@ import { vizoResolver } from "@/lib/zod-resolver";
 import { toast } from "@/components/ui/toaster";
 import { formatMoney, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { AccountOptionGroups, firstAccountId } from "@/components/accounting/account-options";
 import { API_BASE_URL, authHeader } from "@/components/providers/session-provider";
 
 /* GET /accounting/lookups */
-type LookupAccount = { id: number; code: string; name: string; isGroup: boolean; type: string };
+type LookupAccount = { id: number; code: string; name: string; isGroup: boolean; type: string; group: string };
 type LookupParty = { id: number; code: string; name: string; type: "CUSTOMER" | "SUPPLIER" | "BOTH" };
+type LookupStaff = { id: number; code: string; name: string };
 type LookupVoucherType = { id: number; code: string; name: string; isReceipt: boolean };
 type LookupRow = { id: number; name: string };
 type Lookups = {
@@ -40,6 +42,8 @@ type Lookups = {
   voucherTypes: LookupVoucherType[];
   locations: LookupRow[];
   parties: LookupParty[];
+  /* Staff accounts, offered beside customers and suppliers (the owner, 8 Nov). */
+  staff?: LookupStaff[];
 };
 
 /* GET /accounting/open-invoices */
@@ -151,12 +155,13 @@ export default function NewVoucherPage() {
       const firstType = wantReceipt
         ? offered.find((t) => t.isReceipt) ?? offered[0]
         : offered[0];
-      const cash = res.data.accounts.find((a) => !a.isGroup && a.type === "Cash & Bank");
+      /* Cash on Hand first -- the head of the grouped list (the owner, 8 Nov). */
+      const cashId = firstAccountId(res.data.accounts);
       reset((current) => ({
         ...current,
         voucherTypeId: firstType?.id ?? 0,
         locationId: res.data.locations[0]?.id ?? 0,
-        cashBankAccountId: cash?.id ?? 0,
+        cashBankAccountId: cashId,
         partyId: wantParty > 0 && res.data.parties.some((pa) => pa.id === wantParty)
           ? wantParty
           : current.partyId,
@@ -195,8 +200,14 @@ export default function NewVoucherPage() {
      bank, and "Received into / Paid from" says which account -- the column is
      gone from the database. */
   const party = lookups?.parties.find((p) => p.id === partyId) ?? null;
+  /* A member of staff instead of a party: money in from, or out to, staff --
+     posted on 2140 Staff Payables for them. Kept beside the form, which only
+     knows partyId. */
+  const [staffId, setStaffId] = React.useState(0);
+  const staffMember = lookups?.staff?.find((s) => s.id === staffId) ?? null;
+  /* Every account, grouped, Cash on Hand / Meezan / Faysal first (8 Nov). */
   const cashBankAccounts = React.useMemo(
-    () => (lookups?.accounts ?? []).filter((a) => !a.isGroup && a.type === "Cash & Bank"),
+    () => (lookups?.accounts ?? []).filter((a) => !a.isGroup),
     [lookups]
   );
 
@@ -287,7 +298,8 @@ export default function NewVoucherPage() {
           voucherTypeId: values.voucherTypeId,
           voucherDate: values.voucherDate,
           locationId: values.locationId,
-          partyId: values.partyId || null,
+          partyId: staffId ? null : values.partyId || null,
+          staffId: staffId || null,
           cashBankAccountId: values.cashBankAccountId,
           amount: values.amount,
           paymentProvider: values.paymentProvider?.trim() || null,
@@ -425,8 +437,21 @@ export default function NewVoucherPage() {
 
                   {!isJournalVoucher && (
                     <FormItem className="sm:col-span-2">
-                      <FormLabel>{isReceipt ? "Customer" : "Supplier"}</FormLabel>
-                      {party ? (
+                      <FormLabel>{isReceipt ? "Customer or staff" : "Supplier or staff"}</FormLabel>
+                      {staffMember ? (
+                        <div className="flex items-center justify-between p-3 border border-slate-200 dark:border-navy-700 rounded-lg">
+                          <div className="flex items-center gap-3">
+                            <Avatar initials={initialsOf(staffMember.name)} size="sm" />
+                            <div>
+                              <div className="text-sm font-medium">{staffMember.name}</div>
+                              <div className="text-2xs tabular text-slate-500 dark:text-slate-400">{staffMember.code} · staff ledger</div>
+                            </div>
+                          </div>
+                          <Button type="button" variant="ghost" size="sm" onClick={() => setStaffId(0)}>
+                            Change
+                          </Button>
+                        </div>
+                      ) : party ? (
                         <div className="flex items-center justify-between p-3 border border-slate-200 dark:border-navy-700 rounded-lg">
                           <div className="flex items-center gap-3">
                             <Avatar initials={initialsOf(party.name)} size="sm" />
@@ -444,7 +469,7 @@ export default function NewVoucherPage() {
                           <PopoverTrigger asChild>
                             <button type="button" className="w-full p-3 border-2 border-dashed border-slate-200 dark:border-navy-700 rounded-lg text-sm text-slate-500 text-left hover:border-brand-yellow">
                               <Search className="size-4 inline-block mr-2" />
-                              Search {isReceipt ? "customer" : "supplier"}…
+                              Search {isReceipt ? "customer" : "supplier"} or staff…
                             </button>
                           </PopoverTrigger>
                           <PopoverContent className="w-[420px] p-0">
@@ -452,15 +477,26 @@ export default function NewVoucherPage() {
                               <CommandInput placeholder="Type name…" />
                               <CommandList>
                                 <CommandEmpty>None found.</CommandEmpty>
-                                <CommandGroup>
+                                <CommandGroup heading={isReceipt ? "Customers" : "Suppliers"}>
                                   {partyOptions.map((p) => (
-                                    <CommandItem key={p.id} value={`${p.name} ${p.code}`} onSelect={() => { setValue("partyId", p.id); setAllocations({}); setPartyOpen(false); }}>
+                                    <CommandItem key={p.id} value={`${p.name} ${p.code}`} onSelect={() => { setStaffId(0); setValue("partyId", p.id); setAllocations({}); setPartyOpen(false); }}>
                                       <Avatar initials={initialsOf(p.name)} size="sm" />
                                       <span className="text-sm">{p.name}</span>
                                       <span className="text-2xs tabular text-slate-400 ml-auto">{p.code}</span>
                                     </CommandItem>
                                   ))}
                                 </CommandGroup>
+                                {(lookups?.staff?.length ?? 0) > 0 && (
+                                  <CommandGroup heading="Staff">
+                                    {lookups!.staff!.map((s) => (
+                                      <CommandItem key={`s${s.id}`} value={`staff ${s.name} ${s.code}`} onSelect={() => { setValue("partyId", 0); setAllocations({}); setStaffId(s.id); setPartyOpen(false); }}>
+                                        <Avatar initials={initialsOf(s.name)} size="sm" />
+                                        <span className="text-sm">{s.name}</span>
+                                        <span className="text-2xs tabular text-slate-400 ml-auto">{s.code} · staff</span>
+                                      </CommandItem>
+                                    ))}
+                                  </CommandGroup>
+                                )}
                               </CommandList>
                             </Command>
                           </PopoverContent>
@@ -480,7 +516,7 @@ export default function NewVoucherPage() {
                       <FormLabel required>{isReceipt ? "Received into" : "Paid from"}</FormLabel>
                       <FormControl>
                         <SelectNative {...field}>
-                          {cashBankAccounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+                          <AccountOptionGroups accounts={cashBankAccounts} />
                         </SelectNative>
                       </FormControl>
                       <FormMessage />
@@ -576,11 +612,11 @@ export default function NewVoucherPage() {
                     {isReceipt ? (
                       <>
                         <div>DR &nbsp;{cashBankAccounts.find((a) => a.id === Number(form.watch("cashBankAccountId")))?.name ?? "Cash / Bank"} &nbsp;{formatMoney(amount)}</div>
-                        <div>CR &nbsp;Accounts Receivable &nbsp;{formatMoney(amount)}</div>
+                        <div>CR &nbsp;{staffMember ? `Staff Payables — ${staffMember.name}` : "Accounts Receivable"} &nbsp;{formatMoney(amount)}</div>
                       </>
                     ) : (
                       <>
-                        <div>DR &nbsp;Accounts Payable &nbsp;{formatMoney(amount)}</div>
+                        <div>DR &nbsp;{staffMember ? `Staff Payables — ${staffMember.name}` : "Accounts Payable"} &nbsp;{formatMoney(amount)}</div>
                         <div>CR &nbsp;{cashBankAccounts.find((a) => a.id === Number(form.watch("cashBankAccountId")))?.name ?? "Cash / Bank"} &nbsp;{formatMoney(amount)}</div>
                       </>
                     )}

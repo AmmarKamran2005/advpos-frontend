@@ -22,8 +22,8 @@ import { formatMoney, formatDate, formatDateTime } from "@/lib/format";
 import { openDocumentWhenReady, viewableUrl, printPdf, downloadPdf } from "@/lib/documents";
 import { API_BASE_URL, authHeader } from "@/components/providers/session-provider";
 import {
-  ExpenseGrid, isBlank, newRowKey, parseAmount, validateRow,
-  type GridRow, type Head, type PaidFromAccount, type VendorAccount, type RowErrors, type Field,
+  ExpenseGrid, isBlank, newRowKey, parseAmount, validateRow, sideKey, sideOf, EMPTY_SIDE,
+  type GridRow, type AccountOption, type Side, type RowErrors, type Field,
 } from "../../_components/expense-grid";
 import { JournalLink } from "@/components/accounting/journal-link";
 
@@ -32,13 +32,15 @@ type Line = {
   id: number;
   expenseNo: string;
   expenseAccountId: number;
-  head: string;
+  expensePartyId: number | null;
+  expenseStaffId: number | null;
+  head: string | null;
   headCode: string;
   description: string | null;
-  vendorName: string;
-  vendorAccountId: number | null;
   paidFromAccountId: number;
-  paidFrom: string;
+  paidFromPartyId: number | null;
+  paidFromStaffId: number | null;
+  paidFrom: string | null;
   amount: number;
   status: string;
   entryId: number | null;
@@ -82,12 +84,13 @@ type Sheet = {
 
 /* GET /expense-sheets/lookups */
 type Lookups = {
-  heads: Head[];
-  paidFrom: PaidFromAccount[];
-  vendorAccounts?: VendorAccount[];
+  /* Every account, customer, supplier and member of staff, grouped -- the
+     head list leads with Expenses, the paid-from list with Cash on Hand,
+     Meezan and Faysal (the owner, 8 Nov). */
+  heads: AccountOption[];
+  paidFrom: AccountOption[];
   locations: { id: number; name: string }[];
   defaultLocationId: number | null;
-  vendors: string[];
   canApprove: boolean;
 };
 
@@ -107,17 +110,15 @@ function toRow(l: Line): GridRow {
     key: `l${l.id}`,
     id: l.id,
     expenseNo: l.expenseNo,
-    expenseAccountId: l.expenseAccountId,
+    head: { accountId: l.expenseAccountId, partyId: l.expensePartyId, staffId: l.expenseStaffId },
     description: l.description ?? "",
-    vendorName: l.vendorName,
-    vendorAccountId: l.vendorAccountId,
-    paidFromAccountId: l.paidFromAccountId,
+    paid: { accountId: l.paidFromAccountId, partyId: l.paidFromPartyId, staffId: l.paidFromStaffId },
     amount: l.amount.toFixed(2).replace(/\.00$/, ""),
     locked: l.locked,
     excluded: l.excluded,
-    head: l.head,
+    headName: l.head ?? undefined,
     headCode: l.headCode,
-    paidFrom: l.paidFrom,
+    paidFrom: l.paidFrom ?? undefined,
     status: l.status,
   };
 }
@@ -153,25 +154,15 @@ export default function ExpenseSheetPage() {
 
   const editable = !!sheet?.canEdit;
 
-  const defaultPaidFromId = React.useMemo(() => {
-    if (!lookups || !sheet) return 0;
-    /* Shop 2 pays out of "Cash - Shop 2"; everywhere else out of the main
-       cash account. Read from the names -- there is no link in the chart. */
-    const loc = sheet.location.toLowerCase();
-    const own = lookups.paidFrom.find((a) => a.name.toLowerCase().includes(loc));
-    const cash = lookups.paidFrom.find((a) => /cash/i.test(a.name) && !/jazz/i.test(a.name));
-    return (own ?? cash ?? lookups.paidFrom[0])?.id ?? 0;
-  }, [lookups, sheet]);
+  /* A new line is paid from Cash on Hand -- first in the list -- unless the
+     line above says otherwise. */
+  const defaultPaid = React.useMemo<Side>(
+    () => (lookups?.paidFrom[0] ? sideOf(lookups.paidFrom[0]) : EMPTY_SIDE),
+    [lookups]
+  );
 
   const spareRow = React.useCallback(
-    (paidFromId: number): GridRow => ({
-      key: newRowKey(),
-      expenseAccountId: 0,
-      description: "",
-      vendorName: "",
-      paidFromAccountId: paidFromId,
-      amount: "",
-    }),
+    (paid: Side): GridRow => ({ key: newRowKey(), head: EMPTY_SIDE, description: "", paid, amount: "" }),
     []
   );
 
@@ -191,12 +182,8 @@ export default function ExpenseSheetPage() {
       setNotes(one.data.notes ?? "");
       const base = one.data.lines.map(toRow);
       if (one.data.canEdit) {
-        const loc = one.data.location.toLowerCase();
-        const pf =
-          [...base].reverse().find((r) => !r.locked)?.paidFromAccountId ??
-          look.data.paidFrom.find((a) => a.name.toLowerCase().includes(loc))?.id ??
-          look.data.paidFrom.find((a) => /cash/i.test(a.name) && !/jazz/i.test(a.name))?.id ??
-          look.data.paidFrom[0]?.id ?? 0;
+        const pf = [...base].reverse().find((r) => !r.locked)?.paid
+          ?? (look.data.paidFrom[0] ? sideOf(look.data.paidFrom[0]) : EMPTY_SIDE);
         base.push(spareRow(pf));
       }
       setRows(base);
@@ -233,31 +220,17 @@ export default function ExpenseSheetPage() {
   const live = React.useMemo(() => rows.filter((r) => !isBlank(r) && !r.excluded), [rows]);
   const total = React.useMemo(() => live.reduce((s, r) => s + parseAmount(r.amount), 0), [live]);
   const byPaidFrom = React.useMemo(() => {
-    const m = new Map<number, { name: string; count: number; amount: number }>();
+    const m = new Map<string, { name: string; count: number; amount: number }>();
     for (const r of live) {
-      const name = r.paidFrom ?? lookups?.paidFrom.find((a) => a.id === r.paidFromAccountId)?.name ?? "Not chosen";
-      const cur = m.get(r.paidFromAccountId) ?? { name, count: 0, amount: 0 };
+      const key = sideKey(r.paid);
+      const name = lookups?.paidFrom.find((o) => o.key === key)?.label ?? r.paidFrom ?? "Not chosen";
+      const cur = m.get(key) ?? { name, count: 0, amount: 0 };
       cur.count += 1;
       cur.amount += parseAmount(r.amount);
-      m.set(r.paidFromAccountId, cur);
+      m.set(key, cur);
     }
     return [...m.values()].sort((a, b) => b.amount - a.amount);
   }, [live, lookups]);
-
-  /* Opens a vendor account under 2170 from the Vendor cell (the owner, 1 Nov). */
-  async function createVendor(name: string) {
-    try {
-      const res = await axios.post<{ id: number; code: string; name: string; message: string }>(
-        `${API_BASE_URL}/expense-sheets/vendors`, { name }, { headers: authHeader() });
-      const made = { id: res.data.id, code: res.data.code, name: res.data.name };
-      setLookups((cur) => cur ? { ...cur, vendorAccounts: [...(cur.vendorAccounts ?? []), made].sort((a, b) => a.name.localeCompare(b.name)) } : cur);
-      toast.success(res.data.message);
-      return made;
-    } catch (e) {
-      toast.error("Vendor not opened", { description: apiMessage(e, "Please try again.") });
-      return null;
-    }
-  }
 
   function onRowsChange(next: GridRow[]) {
     setRows(next);
@@ -296,11 +269,13 @@ export default function ExpenseSheetPage() {
           notes: notes.trim() || null,
           lines: toSend.map((r) => ({
             id: r.id ?? null,
-            expenseAccountId: r.expenseAccountId,
+            expenseAccountId: r.head.accountId,
+            expensePartyId: r.head.partyId,
+            expenseStaffId: r.head.staffId,
             description: r.description.trim() || null,
-            vendorName: r.vendorName.trim(),
-            vendorAccountId: r.vendorAccountId ?? null,
-            paidFromAccountId: r.paidFromAccountId,
+            paidFromAccountId: r.paid.accountId,
+            paidFromPartyId: r.paid.partyId,
+            paidFromStaffId: r.paid.staffId,
             amount: parseAmount(r.amount),
           })),
         },
@@ -597,14 +572,11 @@ export default function ExpenseSheetPage() {
         editable={editable}
         heads={lookups.heads}
         paidFrom={lookups.paidFrom}
-        vendors={lookups.vendors}
-        vendorAccounts={lookups.vendorAccounts ?? []}
-        onCreateVendor={createVendor}
         errors={serverErrors}
         showAllErrors={showAllErrors}
         onRowsChange={onRowsChange}
         onClearError={onClearError}
-        defaultPaidFromId={defaultPaidFromId}
+        defaultPaid={defaultPaid}
       />
 
       {/* The total: under the grid on a desktop, pinned to the bottom of the
