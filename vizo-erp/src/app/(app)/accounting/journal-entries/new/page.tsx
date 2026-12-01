@@ -98,7 +98,7 @@ export default function NewJournalEntryPage() {
       const res = await axios.get<Lookups>(`${API_BASE_URL}/accounting/lookups`, { headers: authHeader() });
       setLookups(res.data);
       setError(null);
-      reset((current) => ({ ...current, locationId: res.data.locations[0]?.id ?? 0 }));
+      reset((current) => ({ ...current, locationId: (res.data.locations.find((l: { name: string }) => !/claim/i.test(l.name)) ?? res.data.locations[0])?.id ?? 0 }));
     } catch (e) {
       setError(apiMessage(e, "Could not load the chart of accounts."));
     } finally {

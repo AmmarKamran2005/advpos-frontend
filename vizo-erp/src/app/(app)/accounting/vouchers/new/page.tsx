@@ -160,7 +160,10 @@ export default function NewVoucherPage() {
       reset((current) => ({
         ...current,
         voucherTypeId: firstType?.id ?? 0,
-        locationId: res.data.locations[0]?.id ?? 0,
+        /* Not Claim Stock, which sorts first and is the damaged shelf --
+           nobody takes money "at" it. The location only tags the voucher's
+           journal entry for location-wise reports; it moves no stock. */
+        locationId: (res.data.locations.find((l) => !/claim/i.test(l.name)) ?? res.data.locations[0])?.id ?? 0,
         cashBankAccountId: cashId,
         partyId: wantParty > 0 && res.data.parties.some((pa) => pa.id === wantParty)
           ? wantParty

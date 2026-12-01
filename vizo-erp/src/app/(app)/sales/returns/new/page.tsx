@@ -218,8 +218,24 @@ export default function NewSalesReturnPage() {
     [qty, byId]
   );
 
+  /* THE PRICE IS THE OPERATOR'S (the owner, 1 Dec). The average paid is only
+     the suggestion each line starts on; a different rate and a discount % can
+     be typed, and that is what is credited. Kept as typed per product. */
+  const [rates, setRates] = React.useState<Record<number, string>>({});
+  const [discounts, setDiscounts] = React.useState<Record<number, string>>({});
+  const rateOf = (i: BoughtItem) => {
+    const typed = rates[i.productId];
+    const r = typed === undefined || typed === "" ? i.unitPrice : Number(typed);
+    return Number.isFinite(r) && r >= 0 ? r : 0;
+  };
+  const discountOf = (i: BoughtItem) => {
+    const d = Number(discounts[i.productId] ?? 0);
+    return Number.isFinite(d) ? Math.min(100, Math.max(0, d)) : 0;
+  };
+  const netRate = (i: BoughtItem) => Math.round(rateOf(i) * (1 - discountOf(i) / 100) * 100) / 100;
+
   const units = lines.reduce((s, l) => s + l.q, 0);
-  const credit = lines.reduce((s, l) => s + l.q * l.item.unitPrice, 0);
+  const credit = lines.reduce((s, l) => s + l.q * netRate(l.item), 0);
   const overLimit = lines.filter((l) => l.q > l.item.returnable);
   const location = lookups?.locations.find((l) => l.id === locationId) ?? null;
 
@@ -265,7 +281,10 @@ export default function NewSalesReturnPage() {
           locationId,
           refundMethodId: refundMethodId || null,
           reason: reason.trim() || null,
-          lines: lines.map((l) => ({ productId: l.item.productId, qty: l.q })),
+          lines: lines.map((l) => ({
+            productId: l.item.productId, qty: l.q,
+            unitPrice: rateOf(l.item), discountPercent: discountOf(l.item) || null,
+          })),
         },
         { headers: authHeader() });
 
@@ -282,7 +301,7 @@ export default function NewSalesReturnPage() {
       <PageHeader
         breadcrumbs={[{ label: "Sales" }, { label: "Returns", href: "/sales/returns" }, { label: "New Return" }]}
         title={<><RotateCcw className="size-6 inline-block mr-2 text-brand-yellow" />Sales Return</>}
-        subtitle="Pick the customer, add what is coming back, say where it goes. Dated today, credited at what they paid."
+        subtitle="Pick the customer, add what is coming back, say where it goes. Dated today; the rate is suggested and can be changed."
         actions={
           <>
             <Button variant="ghost" asChild><Link href="/sales/returns"><ArrowLeft />Back</Link></Button>
@@ -514,19 +533,46 @@ export default function NewSalesReturnPage() {
                         </div>
                         <div className="text-right">
                           <div className="tabular text-sm font-bold text-navy-900 dark:text-white">
-                            {formatMoney(q * item.unitPrice)}
+                            {formatMoney(q * netRate(item))}
                           </div>
                           <div className="text-2xs tabular text-slate-500 dark:text-slate-400">
-                            at {formatMoney(item.unitPrice)} each
+                            at {formatMoney(netRate(item))} each
                           </div>
                         </div>
+                      </div>
+
+                      {/* The operator's price: the suggestion is filled in, anything can be typed. */}
+                      <div className="grid grid-cols-2 gap-2 mt-2">
+                        <label className="block">
+                          <span className="text-2xs text-slate-500 dark:text-slate-400">Rate (PKR)</span>
+                          <Input type="number" inputMode="decimal" min={0} step="0.01" className="tabular text-right mt-0.5"
+                            value={rates[item.productId] ?? String(item.unitPrice)}
+                            onChange={(e) => setRates((r) => ({ ...r, [item.productId]: e.target.value }))} />
+                        </label>
+                        <label className="block">
+                          <span className="text-2xs text-slate-500 dark:text-slate-400">Discount %</span>
+                          <Input type="number" inputMode="decimal" min={0} max={100} step="0.01" className="tabular text-right mt-0.5"
+                            placeholder="0"
+                            value={discounts[item.productId] ?? ""}
+                            onChange={(e) => setDiscounts((d) => ({ ...d, [item.productId]: e.target.value }))} />
+                        </label>
+                      </div>
+                      <div className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
+                        Suggested {formatMoney(item.unitPrice)} each
+                        {rateOf(item) !== item.unitPrice && (
+                          <button type="button" className="ml-2 underline underline-offset-2 hover:text-brand-yellow"
+                            onClick={() => setRates((r) => { const c = { ...r }; delete c[item.productId]; return c; })}>
+                            use it
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
 
                   <p className="text-2xs text-slate-500 dark:text-slate-400 pt-1">
-                    The rate is what this customer actually paid on average for that
-                    item — discount taken off, tax on — across every bill they have had.
+                    The suggested rate is what this customer actually paid on average for
+                    that item — discount taken off, tax on — across every bill they have had.
+                    Type a different rate or a discount % to credit something else.
                   </p>
                 </div>
               )}
