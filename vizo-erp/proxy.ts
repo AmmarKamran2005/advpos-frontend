@@ -136,6 +136,9 @@ const ROUTE_RULES: { prefix: string; pattern?: RegExp; roles: RoleKey[]; perm?: 
     perm: "products.view",
   },
   { prefix: "/inventory/categories", roles: ["super-admin"], perm: "products.manage" },
+  /* Stock Correction is not the order desk's (the owner, 1 Dec); the API asks
+     stock.correct as well. */
+  { prefix: "/inventory/adjustments", roles: ["super-admin"], perm: "stock.correct" },
   { prefix: "/inventory/brands", roles: ["super-admin"], perm: "products.manage" },
   {
     prefix: "/inventory",

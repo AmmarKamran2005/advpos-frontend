@@ -145,8 +145,10 @@ export default function ConfirmCollectionsPage() {
   }
 
   const term = search.trim().toLowerCase();
+  /* Customer, receipt, rep, the orders it covers, reference, bank, amount. */
   const colRows = cols.filter((c) => c.status === tab && (!term
-    || c.customerName.toLowerCase().includes(term) || c.receiptNo.toLowerCase().includes(term) || c.collectedBy.toLowerCase().includes(term)));
+    || [c.customerName, c.receiptNo, c.collectedBy, c.reference ?? "", c.bank ?? "", ...c.against, String(c.amount)]
+        .some((v) => v.toLowerCase().includes(term))));
   const awaiting = cols.filter((c) => c.status === "AWAITING");
   const s = recv?.summary;
   const pages = recv ? Math.max(1, Math.ceil(recv.total / PAGE_SIZE)) : 1;
@@ -211,7 +213,7 @@ export default function ConfirmCollectionsPage() {
           <div className="relative w-full sm:w-72">
             <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <Input value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9"
-              placeholder={tab === "TO_COLLECT" ? "Customer, order or invoice…" : "Customer, receipt or rep…"} />
+              placeholder={tab === "TO_COLLECT" ? "Customer, order or invoice…" : "Customer, receipt, rep, order or amount…"} />
           </div>
         </div>
       </div>

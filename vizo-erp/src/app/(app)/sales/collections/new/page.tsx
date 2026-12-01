@@ -4,7 +4,9 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import axios from "axios";
-import { ArrowLeft, Save, Loader2, Banknote, Landmark, Check, AlertCircle, Info } from "lucide-react";
+import { ArrowLeft, Save, Loader2, Banknote, Landmark, Check, AlertCircle, Info, ChevronsUpDown } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from "@/components/ui/command";
 import { usePageRefresh } from "@/lib/page-refresh";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody } from "@/components/ui/card";
@@ -12,7 +14,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { SelectNative } from "@/components/ui/select-native";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toaster";
 import { API_BASE_URL, authHeader } from "@/components/providers/session-provider";
@@ -22,13 +23,14 @@ import { cn } from "@/lib/utils";
 /* ───────────────────────────────────────────────────────────────────────────
    NEW PAYMENT COLLECTION -- as few inputs as the job allows (the owner, 1 Nov)
 
-   1. Customer   -- a dropdown of the rep's customers with something to collect
-   2. Order      -- a dropdown of that customer's live orders, any status
-                    (delivered first). A fully paid order is not offered; a
-                    part-paid one shows what is left and can be collected again.
-                    An order not delivered yet can still be collected -- the
+   1. Customer   -- a searchable list of the rep's customers with something
+                    to collect. There is NO order to pick (the owner, 1 Dec:
+                    a shop does not pay order by order): the customer's open
+                    orders are only shown, delivered first, each with what is
+                    left, and the API spreads the money over them oldest first.
+                    An order not delivered yet can still take money -- the
                     screen only says so, softly (the owner, 1 Nov).
-   3. Amount     -- filled in with everything that can be collected
+   3. Amount     -- filled in with everything the customer owes on open orders
    4. Paid by    -- Cash or Bank, two buttons. Bank asks the bank's name and the
                     transaction / cheque number (and the cheque date if a cheque).
 
@@ -59,7 +61,7 @@ export default function NewCollectionPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [customerId, setCustomerId] = React.useState(0);
   const [orders, setOrders] = React.useState<Order[] | null>(null);
-  const [orderId, setOrderId] = React.useState(0);
+  const [pickOpen, setPickOpen] = React.useState(false);
 
   const [amount, setAmount] = React.useState("");
   const [paidBy, setPaidBy] = React.useState<"CASH" | "BANK">("CASH");
@@ -88,7 +90,7 @@ export default function NewCollectionPage() {
     void loadCustomers();
   }, [loadCustomers]);
 
-  /* Picking a customer loads their open orders, and picks the oldest. */
+  /* Picking a customer loads their open orders, and fills in all they owe. */
   React.useEffect(() => {
     if (!customerId) return;
     let cancelled = false;
@@ -99,34 +101,46 @@ export default function NewCollectionPage() {
       .then((res) => {
         if (cancelled) return;
         setOrders(res.data.items);
-        const first = res.data.items[0];
-        setOrderId(first?.id ?? 0);
-        setAmount(first ? String(first.collectable) : "");
+        const owed = res.data.items.reduce((sum, o) => sum + o.collectable, 0);
+        setAmount(owed > 0 ? String(Math.round(owed * 100) / 100) : "");
       })
       .catch((e) => { if (!cancelled) { setOrders([]); toast.error(apiMessage(e, "Could not load the orders.")); } });
     return () => { cancelled = true; };
   }, [customerId]);
 
   const customer = customers?.find((c) => c.id === customerId) ?? null;
-  const order = orders?.find((o) => o.id === orderId) ?? null;
+  const collectable = (orders ?? []).reduce((sum, o) => sum + o.collectable, 0);
   const amt = Number.parseFloat(amount) || 0;
+
+  /* Which orders the amount will clear, oldest first -- shown, not chosen. */
+  const spread = React.useMemo(() => {
+    const out: { id: number; take: number }[] = [];
+    const list = orders ?? [];
+    for (let i = 0, left = amt; i < list.length; i++) {
+      const take = Math.max(0, Math.min(left, list[i].collectable));
+      out.push({ id: list[i].id, take });
+      left -= take;
+    }
+    return out;
+  }, [orders, amt]);
 
   const problem =
     !customerId ? "Pick the customer."
-    : !order ? "Pick the order the money is for."
+    : !orders ? "Loading the customer's orders…"
+    : orders.length === 0 ? "This customer has nothing left to collect."
     : amt <= 0 ? "Enter the amount collected."
-    : amt > order.collectable ? `At most ${formatMoney(order.collectable)} can be collected on ${order.orderNo}.`
+    : amt > collectable + 0.004 ? `${customer?.name ?? "This customer"} owes at most ${formatMoney(collectable)} on open orders.`
     : paidBy === "BANK" && !bankName.trim() ? "Enter the bank the customer paid from."
     : paidBy === "BANK" && !reference.trim() ? "Enter the transaction or cheque number."
     : paidBy === "BANK" && isCheque && !chequeDate ? "Enter the cheque date."
     : null;
 
   async function save() {
-    if (problem || !order) { if (problem) toast.error(problem); return; }
+    if (problem) { toast.error(problem); return; }
     setSaving(true);
     try {
       const res = await axios.post<{ message: string }>(`${API_BASE_URL}/sales/collections`, {
-        orderId: order.id,
+        customerId,
         amount: amt,
         paidBy,
         bankName: paidBy === "BANK" ? bankName.trim() : null,
@@ -165,88 +179,106 @@ export default function NewCollectionPage() {
       )}
 
       <div className="max-w-3xl space-y-4">
-        {/* ── 1 + 2: who and which order ── */}
+        {/* ── 1: who paid ── */}
         <Card>
-          <CardBody className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <Label className="mb-1.5 block">Customer <span className="text-danger">*</span></Label>
-              {!customers ? <Skeleton className="h-9" /> : (
-                <SelectNative value={customerId || ""} onChange={(e) => { setCustomerId(Number(e.target.value)); setOrderId(0); setOrders(null); setAmount(""); }}>
-                  <option value="">{customers.length === 0 ? "No customer owes anything" : "Choose customer…"}</option>
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name} · {c.code} — owes {formatMoney(c.owed)}</option>
-                  ))}
-                </SelectNative>
-              )}
-            </div>
-            <div>
-              <Label className="mb-1.5 block">Order <span className="text-danger">*</span></Label>
-              {customerId && !orders ? <Skeleton className="h-9" /> : (
-                <SelectNative value={orderId || ""} disabled={!customerId}
-                  onChange={(e) => {
-                    const id = Number(e.target.value);
-                    setOrderId(id);
-                    setAmount(String(orders?.find((o) => o.id === id)?.collectable ?? ""));
-                  }}>
-                  <option value="">{!customerId ? "Pick a customer first" : orders?.length === 0 ? "No open order" : "Choose order…"}</option>
-                  {(orders ?? []).map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.orderNo} · {o.statusName}{o.received > 0 || o.awaiting > 0 ? " · part paid" : ""} — {formatMoney(o.collectable)} left
-                    </option>
-                  ))}
-                </SelectNative>
-              )}
-            </div>
+          <CardBody>
+            <Label className="mb-1.5 block">Customer <span className="text-danger">*</span></Label>
+            {!customers ? <Skeleton className="h-9" /> : (
+              <Popover open={pickOpen} onOpenChange={setPickOpen}>
+                <PopoverTrigger asChild>
+                  <button type="button"
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-navy-700 bg-white dark:bg-navy-800 text-left text-sm flex items-center gap-2 hover:border-brand-yellow focus:outline-none focus:border-brand-yellow">
+                    <span className={cn("flex-1 truncate", customer ? "text-navy-900 dark:text-white" : "text-slate-400")}>
+                      {customer ? `${customer.name} · ${customer.code}`
+                        : customers.length === 0 ? "No customer owes anything" : "Search customer…"}
+                    </span>
+                    {customer && <span className="text-2xs tabular text-slate-500 shrink-0">owes {formatMoney(customer.owed)}</span>}
+                    <ChevronsUpDown className="size-3.5 text-slate-400 shrink-0" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[min(92vw,30rem)] p-0" align="start">
+                  <Command>
+                    <CommandInput placeholder="Type a name, code or city…" />
+                    <CommandList className="max-h-80">
+                      <CommandEmpty>No customer by that name.</CommandEmpty>
+                      <CommandGroup>
+                        {customers.map((c) => (
+                          <CommandItem key={c.id} value={`${c.name} ${c.code} ${c.city ?? ""}`}
+                            onSelect={() => { setCustomerId(c.id); setOrders(null); setAmount(""); setPickOpen(false); }}>
+                            <span className="flex-1 truncate text-sm">{c.name}</span>
+                            <span className="text-2xs tabular text-slate-400 shrink-0">{c.code} · owes {formatMoney(c.owed)}</span>
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
+            )}
           </CardBody>
         </Card>
 
-        {/* ── what the order is ── */}
-        {order && customer && (
+        {/* ── what they owe: every open order, delivered first -- not picked ── */}
+        {customerId > 0 && (
           <Card>
-            <div className="px-4 pt-4 pb-2 flex flex-wrap items-baseline justify-between gap-2">
-              <div>
-                <div className="text-sm font-semibold text-navy-900 dark:text-white">{customer.name}</div>
-                <div className="text-2xs text-slate-500 dark:text-slate-400">
-                  <span className="tabular">{order.orderNo}</span> of {formatDate(order.orderDate)} · {order.statusName}
-                  {order.invoiceNo && <> · invoice <span className="tabular">{order.invoiceNo}</span></>}
-                  {order.dueDate && <> · due {formatDate(order.dueDate)}</>}
-                </div>
+            <div className="px-4 pt-4 pb-2">
+              <div className="text-sm font-semibold text-navy-900 dark:text-white">{customer?.name}</div>
+              <div className="text-2xs text-slate-500 dark:text-slate-400">
+                Open orders, oldest delivered first. The amount is set against them in this order.
               </div>
             </div>
-            {/* Soft, never a refusal: money can be taken before delivery. */}
-            {!order.delivered && (
-              <div className="mx-4 mb-2 rounded-lg border border-info/30 bg-info/5 px-3 py-2 text-xs text-slate-700 dark:text-slate-200 flex items-start gap-2">
-                <Info className="size-4 text-info shrink-0 mt-0.5" />
-                <span>This order is <b>{order.statusName.toLowerCase()}</b>, not delivered yet. You can still record the payment.</span>
+            {!orders ? (
+              <div className="px-4 pb-4"><Skeleton className="h-24" /></div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm min-w-[36rem]">
+                  <thead className="bg-slate-50 dark:bg-navy-800 text-2xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <tr>
+                      <th className="px-4 py-2 text-left">Order</th>
+                      <th className="px-2 py-2 text-left">Items</th>
+                      <th className="px-2 py-2 text-right w-28">Total</th>
+                      <th className="px-2 py-2 text-right w-28">Left</th>
+                      <th className="px-4 py-2 text-right w-28">This payment</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {orders.map((o) => {
+                      const take = spread.find((x) => x.id === o.id)?.take ?? 0;
+                      return (
+                        <tr key={o.id} className="border-t border-slate-100 dark:border-navy-700 align-top">
+                          <td className="px-4 py-2">
+                            <div className="tabular font-medium text-navy-900 dark:text-white">{o.orderNo}</div>
+                            <div className="text-2xs text-slate-500 dark:text-slate-400">
+                              {formatDate(o.orderDate)} · {o.statusName}
+                              {!o.delivered && <span className="text-info"> · not delivered yet</span>}
+                            </div>
+                          </td>
+                          <td className="px-2 py-2 text-2xs text-slate-600 dark:text-slate-300">
+                            {o.lines.map((l) => `${l.name} × ${l.qty}`).join(", ")}
+                          </td>
+                          <td className="px-2 py-2 text-right tabular">{formatMoney(o.total)}</td>
+                          <td className="px-2 py-2 text-right tabular font-semibold text-navy-900 dark:text-white">{formatMoney(o.collectable)}</td>
+                          <td className={cn("px-4 py-2 text-right tabular", take > 0 ? "text-success font-semibold" : "text-slate-400")}>
+                            {take > 0 ? formatMoney(take) : "—"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm min-w-[32rem]">
-                <thead className="bg-slate-50 dark:bg-navy-800 text-2xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  <tr>
-                    <th className="px-4 py-2 text-left">Item</th>
-                    <th className="px-2 py-2 text-right w-16">Qty</th>
-                    <th className="px-2 py-2 text-right w-28">Rate</th>
-                    <th className="px-4 py-2 text-right w-32">Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {order.lines.map((l, i) => (
-                    <tr key={i} className="border-t border-slate-100 dark:border-navy-700">
-                      <td className="px-4 py-2 text-navy-900 dark:text-white">{l.name}</td>
-                      <td className="px-2 py-2 text-right tabular">{l.qty}</td>
-                      <td className="px-2 py-2 text-right tabular text-slate-600 dark:text-slate-300">{formatMoney(l.rate)}</td>
-                      <td className="px-4 py-2 text-right tabular font-medium text-navy-900 dark:text-white">{formatMoney(l.total)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {orders && orders.some((o) => !o.delivered) && (
+              <div className="mx-4 my-2 rounded-lg border border-info/30 bg-info/5 px-3 py-2 text-xs text-slate-700 dark:text-slate-200 flex items-start gap-2">
+                <Info className="size-4 text-info shrink-0 mt-0.5" />
+                <span>Some of these orders are not delivered yet. You can still record the payment.</span>
+              </div>
+            )}
             <CardBody className="border-t border-slate-200 dark:border-navy-700 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-              <Figure label={order.invoiceNo ? "Invoice total" : "Order total"} value={formatMoney(order.total)} />
-              <Figure label="Received" value={formatMoney(order.received)} tone="text-success" />
-              <Figure label="Waiting to confirm" value={formatMoney(order.awaiting)} tone="text-warning-dark dark:text-warning-light" />
-              <Figure label="Left to collect" value={formatMoney(order.collectable)} strong />
+              <Figure label="Open orders" value={String(orders?.length ?? 0)} />
+              <Figure label="Received" value={formatMoney((orders ?? []).reduce((a, o) => a + o.received, 0))} tone="text-success" />
+              <Figure label="Waiting to confirm" value={formatMoney((orders ?? []).reduce((a, o) => a + o.awaiting, 0))} tone="text-warning-dark dark:text-warning-light" />
+              <Figure label="Left to collect" value={formatMoney(collectable)} strong />
             </CardBody>
           </Card>
         )}
@@ -259,9 +291,9 @@ export default function NewCollectionPage() {
                 <Label className="mb-1.5 block">Amount collected (PKR) <span className="text-danger">*</span></Label>
                 <div className="flex gap-2">
                   <Input type="number" inputMode="decimal" min={0} step="0.01" className="text-right tabular font-semibold"
-                    value={amount} onChange={(e) => setAmount(e.target.value)} disabled={!order} />
-                  <Button type="button" variant="secondary" size="md" disabled={!order}
-                    onClick={() => order && setAmount(String(order.collectable))}>Full</Button>
+                    value={amount} onChange={(e) => setAmount(e.target.value)} disabled={!orders?.length} />
+                  <Button type="button" variant="secondary" size="md" disabled={!orders?.length}
+                    onClick={() => setAmount(String(Math.round(collectable * 100) / 100))}>Full</Button>
                 </div>
               </div>
               <div>

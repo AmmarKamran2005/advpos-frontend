@@ -3,7 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import axios from "axios";
-import { Plus, Wallet, CalendarCheck, AlertCircle, Banknote, Landmark, HandCoins } from "lucide-react";
+import { Plus, Wallet, CalendarCheck, AlertCircle, Banknote, Landmark, HandCoins, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { usePageRefresh } from "@/lib/page-refresh";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody } from "@/components/ui/card";
@@ -69,6 +70,7 @@ export default function PaymentCollectionsPage() {
   const [data, setData] = React.useState<Response | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [tab, setTab] = React.useState<"AWAITING" | "CONFIRMED" | "ALL">("AWAITING");
+  const [search, setSearch] = React.useState("");
 
   const load = React.useCallback(async () => {
     try {
@@ -89,7 +91,11 @@ export default function PaymentCollectionsPage() {
   }, [load]);
 
   const items = data?.items ?? [];
-  const shown = tab === "ALL" ? items : items.filter((c) => c.status === tab);
+  /* Search across customer, receipt, order, reference, bank and amount (the owner, 1 Dec). */
+  const term = search.trim().toLowerCase();
+  const shown = (tab === "ALL" ? items : items.filter((c) => c.status === tab)).filter((c) => !term
+    || [c.customerName, c.customerCode, c.receiptNo, c.reference ?? "", c.bank ?? "", c.collectedBy, ...c.orders, String(c.amount)]
+        .some((v) => v.toLowerCase().includes(term)));
   const tabs = [
     { key: "AWAITING" as const, label: "With me", count: items.filter((c) => c.status === "AWAITING").length },
     { key: "CONFIRMED" as const, label: "Confirmed", count: items.filter((c) => c.status === "CONFIRMED").length },
@@ -142,7 +148,8 @@ export default function PaymentCollectionsPage() {
         </Card>
       </div>
 
-      <div className="flex gap-1 mb-3 overflow-x-auto">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-3">
+      <div className="flex gap-1 overflow-x-auto">
         {tabs.map((t) => (
           <button key={t.key} type="button" onClick={() => setTab(t.key)}
             className={cn(
@@ -154,6 +161,12 @@ export default function PaymentCollectionsPage() {
             {t.label} <span className="tabular opacity-70">{t.count}</span>
           </button>
         ))}
+      </div>
+        <div className="relative w-full sm:w-72">
+          <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9"
+            placeholder="Customer, receipt, order or reference…" />
+        </div>
       </div>
 
       {!data && !error ? (

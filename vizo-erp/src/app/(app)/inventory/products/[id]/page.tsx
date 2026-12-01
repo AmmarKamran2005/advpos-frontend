@@ -30,6 +30,7 @@ import { downloadXlsx, exportError } from "@/lib/export";
 import { PricingFields, pricingDraftFrom, pricingPayload, pricingProblem, type PricingDraft } from "@/components/inventory/pricing-fields";
 import { BarcodeFields, cleanBarcodes } from "@/components/inventory/barcode-fields";
 import { ProductMovements } from "@/components/inventory/product-movements";
+import { ProductParties } from "@/components/inventory/product-parties";
 import {
   HistoryTimeline, HistorySummaryTiles, type HistoryEvent, type HistorySummary,
 } from "@/components/inventory/product-history";
@@ -125,7 +126,7 @@ export default function ProductDetailPage() {
   );
 }
 
-const TABS = ["stock", "movements", "history", "pricing", "barcodes", "images"] as const;
+const TABS = ["stock", "parties", "movements", "history", "pricing", "barcodes", "images"] as const;
 
 function ProductDetail() {
   const params = useParams<{ id: string }>();
@@ -464,6 +465,7 @@ function ProductDetail() {
       <Tabs defaultValue={initialTab} className="w-full">
         <TabsList className="overflow-x-auto scrollbar-thin flex-nowrap">
           <TabsTrigger value="stock">Stock by Location</TabsTrigger>
+          <TabsTrigger value="parties">Parties &amp; Transfers</TabsTrigger>
           <TabsTrigger value="movements">Movements</TabsTrigger>
           <TabsTrigger value="history">History</TabsTrigger>
           <TabsTrigger value="pricing">Pricing</TabsTrigger>
@@ -477,6 +479,12 @@ function ProductDetail() {
               ? <CardBody><EmptyState icon={Package} title="No stock anywhere" description="This product has no balance at any location yet." /></CardBody>
               : <DataTable columns={stockColumns} data={stockRows} />}
           </Card>
+        </TabsContent>
+
+        {/* Which party got how many pieces, which sent them, and every transfer
+            from place to place (the owner, 1 Dec). */}
+        <TabsContent value="parties">
+          <ProductParties productId={product.id} />
         </TabsContent>
 
         <TabsContent value="movements">
