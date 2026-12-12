@@ -207,7 +207,7 @@ export default function NotificationsPage() {
                   </h2>
                   <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                     {thisDeviceOn
-                      ? "Notifications appear on this device even when AdvPOS is closed."
+                      ? "Notifications appear on this device even when Vizo Sales is closed."
                       : "Turn this on to get notifications on this device's lock screen."}
                   </p>
                 </div>
@@ -248,7 +248,7 @@ export default function NotificationsPage() {
                 <div className="mt-4 p-3 rounded-lg bg-danger/10 border border-danger/30 flex items-start gap-2.5">
                   <AlertCircle className="size-4 text-danger shrink-0 mt-0.5" />
                   <p className="text-sm text-navy-900 dark:text-white">
-                    This browser is blocking notifications for AdvPOS. Allow them in the
+                    This browser is blocking notifications for Vizo Sales. Allow them in the
                     browser&apos;s site settings, then come back and turn them on.
                   </p>
                 </div>

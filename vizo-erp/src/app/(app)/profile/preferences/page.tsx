@@ -115,7 +115,7 @@ export default function PreferencesPage() {
       <PageHeader
         breadcrumbs={[{ label: "My Profile", href: "/profile" }, { label: "Preferences" }]}
         title="Preferences"
-        subtitle="Customize how AdvPOS looks and behaves for you"
+        subtitle="Customize how Vizo Sales looks and behaves for you"
         actions={
           <Button variant="accent" size="md" className="gap-1.5" onClick={() => void save()} disabled={saving || loading || !prefs}>
             {saving ? <Loader2 className="size-4 animate-spin" /> : <Save />}

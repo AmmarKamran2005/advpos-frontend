@@ -194,7 +194,7 @@ export default function BackupPage() {
   const download = React.useCallback(async (b: Backup) => {
     setDownloading(b.id);
     try {
-      await downloadFile(`/admin/backups/${b.id}/download`, b.fileName ?? `advpos-backup-${b.id}.zip`);
+      await downloadFile(`/admin/backups/${b.id}/download`, b.fileName ?? `vizo-sales-backup-${b.id}.zip`);
     } catch (e) {
       toast.error("Download failed", { description: await exportError(e, "The file could not be downloaded.") });
     } finally {

@@ -17,12 +17,18 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "AdvPOS — Sales · Inventory · Accounting",
-    template: "%s · AdvPOS",
+    default: "Vizo Sales — Sales · Inventory · Accounting",
+    template: "%s · Vizo Sales",
   },
   description:
     "Multi-location POS & ERP for distribution businesses — sales, purchases, inventory, accounting, and AI-powered insights.",
-  icons: { icon: "/vizo-logo.png" },
+  applicationName: "Vizo Sales",
+  authors: [{ name: "Corewell Systems", url: "https://www.corewellsystems.com" }],
+  creator: "Corewell Systems",
+  publisher: "Corewell Systems",
+  /* The battery mark: the full wordmark is unreadable at tab-icon size.
+     src/app/favicon.ico carries the same mark for browsers that ask for it. */
+  icons: { icon: "/vizo-icon.png", apple: "/vizo-icon.png" },
 };
 
 export default function RootLayout({

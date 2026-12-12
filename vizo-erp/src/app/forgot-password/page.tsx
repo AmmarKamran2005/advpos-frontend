@@ -2,18 +2,18 @@
 
 import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import axios from "axios";
 import {
   Mail, ArrowLeft, Loader2, CheckCircle2, KeyRound, Lock, Eye, EyeOff, AlertCircle,
 } from "lucide-react";
-import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Toaster, toast } from "@/components/ui/toaster";
+import { VizoLogo } from "@/components/brand/vizo-logo";
+import { CorewellCredit } from "@/components/brand/corewell-credit";
 import { API_BASE_URL } from "@/components/providers/session-provider";
 import { cn } from "@/lib/utils";
 
@@ -49,7 +49,6 @@ function errorText(err: unknown, fallback: string) {
 function ForgotPasswordFlow() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { resolvedTheme } = useTheme();
 
   const [step, setStep] = React.useState<Step>("email");
   const [email, setEmail] = React.useState(() => searchParams.get("email") ?? "");
@@ -147,12 +146,8 @@ function ForgotPasswordFlow() {
     <div className="min-h-screen bg-white dark:bg-navy-950 font-sans text-navy-900 dark:text-white antialiased flex flex-col">
       <header className="flex items-center justify-between p-6">
         <Link href="/login" className="flex items-center gap-2.5">
-          <Image
-            src={resolvedTheme === "dark" ? "/vizo-logo-dark.jpg" : "/vizo-logo.png"}
-            alt="AdvPOS" width={32} height={32}
-            className="rounded-lg object-cover"
-          />
-          <span className="text-base font-bold">Adv<span className="text-brand-yellow">POS</span></span>
+          <VizoLogo height={36} />
+          <span className="text-base font-bold">Vizo <span className="text-brand-yellow">Sales</span></span>
         </Link>
         <ThemeToggle />
       </header>
@@ -193,7 +188,7 @@ function ForgotPasswordFlow() {
                     <Mail className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                     <Input
                       id="email" type="email" autoFocus autoComplete="email"
-                      className="pl-9" placeholder="you@advpos.pk"
+                      className="pl-9" placeholder="you@vizo.com.pk"
                       value={email} onChange={(e) => setEmail(e.target.value)}
                     />
                   </div>
@@ -354,6 +349,11 @@ function ForgotPasswordFlow() {
           )}
         </div>
       </main>
+
+      <footer className="px-6 py-4 text-center text-2xs" suppressHydrationWarning>
+        <span className="text-slate-400 dark:text-slate-500">© {new Date().getFullYear()} Vizo Sales · </span>
+        <CorewellCredit variant="short" />
+      </footer>
 
       <Toaster />
     </div>

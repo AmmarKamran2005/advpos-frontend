@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Home } from "lucide-react";
+import { CorewellCredit } from "@/components/brand/corewell-credit";
 
 export default function NotFound() {
   return (
@@ -17,6 +18,7 @@ export default function NotFound() {
           <Home className="size-4" />
           Back to Dashboard
         </Link>
+        <div className="mt-12 text-2xs"><CorewellCredit variant="short" /></div>
       </div>
     </div>
   );

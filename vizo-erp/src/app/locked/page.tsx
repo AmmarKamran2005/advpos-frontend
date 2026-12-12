@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Lock, ShieldAlert, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CorewellCredit } from "@/components/brand/corewell-credit";
 
 /**
  * Where the login screen sends a 423 ("This account is locked.").
@@ -45,6 +46,7 @@ export default function LockedPage() {
             <Link href="/login"><ArrowLeft className="size-4" /> Back to sign in</Link>
           </Button>
         </div>
+        <div className="mt-12 text-2xs"><CorewellCredit variant="short" /></div>
       </div>
     </div>
   );

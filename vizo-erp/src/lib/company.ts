@@ -9,7 +9,7 @@ import { API_BASE_URL } from "@/components/providers/session-provider";
  * the sign-in page, the settings screen's subtitle.
  *
  * Those places printed "AdvPOS" -- the SOFTWARE's name -- typed into the code.
- * The page <title> still says AdvPOS: that is the product, and metadata is
+ * The page <title> says Vizo Sales: that is the product, and metadata is
  * rendered on the server before anybody is known.
  *
  * FAST ON PURPOSE (AGENTS.md). The first paint never waits for this:

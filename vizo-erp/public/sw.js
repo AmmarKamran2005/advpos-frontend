@@ -1,4 +1,4 @@
-/*  AdvPOS / VIZO service worker.
+/*  Vizo Sales service worker.
  *
  *  Its ONLY job is notifications. It deliberately does not cache anything and
  *  does not intercept fetches: this application is a live view of a shared
@@ -28,10 +28,10 @@ self.addEventListener("push", (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: "VIZO", body: event.data ? event.data.text() : "" };
+    data = { title: "Vizo Sales", body: event.data ? event.data.text() : "" };
   }
 
-  const title = data.title || "VIZO";
+  const title = data.title || "Vizo Sales";
   const options = {
     body: data.body || "",
     /* The VIZO mark, generated from public/vizo-logo.png. A notification

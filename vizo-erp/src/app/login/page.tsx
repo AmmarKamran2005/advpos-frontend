@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -9,10 +8,9 @@ import { vizoResolver } from "@/lib/zod-resolver";
 import { z } from "zod";
 import axios from "axios";
 import {
-  Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, ArrowRight,
-  ShoppingCart, ClipboardList, Wallet, Shield, Check, PackageCheck, BookCheck,
+  Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, ArrowRight, ShieldCheck,
+  PackageCheck, BookCheck,
 } from "lucide-react";
-import { useTheme } from "next-themes";
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,9 +24,9 @@ import {
   API_BASE_URL,
   type SessionUser,
 } from "@/components/providers/session-provider";
-import type { RoleKey } from "@/lib/app-config";
+import { VizoLogo, PRODUCT_NAME } from "@/components/brand/vizo-logo";
+import { CorewellCredit } from "@/components/brand/corewell-credit";
 import { cn } from "@/lib/utils";
-import { useCompanyName } from "@/lib/company";
 import s from "./login.module.css";
 
 /* Stagger index for the entrance animation (login.module.css .rise). */
@@ -42,53 +40,22 @@ const LoginSchema = z.object({
 
 type LoginForm = z.infer<typeof LoginSchema>;
 
-const PANEL_ICON: Record<RoleKey, typeof ShoppingCart> = {
-  sales: ShoppingCart,
-  "order-dept": ClipboardList,
-  accountant: Wallet,
-  "super-admin": Shield,
-};
-
-const PANEL_TONE: Record<RoleKey, { ring: string; chip: string }> = {
-  sales: { ring: "border-brand-yellow bg-brand-yellow/5", chip: "bg-brand-yellow/15 text-brand-yellow-700 dark:text-brand-yellow" },
-  "order-dept": { ring: "border-success bg-success/5", chip: "bg-success/15 text-success" },
-  accountant: { ring: "border-info bg-info/5", chip: "bg-info/15 text-info" },
-  "super-admin": { ring: "border-navy-900 dark:border-white bg-slate-100 dark:bg-navy-800", chip: "bg-slate-200 dark:bg-navy-700 text-navy-900 dark:text-white" },
-};
-
 /**
- * The four panels, by ROLE only.
+ * One sign-in for everybody (the owner, 12 Dec).
  *
- * These cards used to carry a real person's name and email address each --
- * on a public page anybody on the internet can open, which is a list of who
- * works here and which address to try a password against. They now say what
- * each panel is for and nothing about who holds it. Choosing one only marks it
- * and puts the cursor in the email box; the account's own role (from the API)
- * decides where the person lands, whichever card was chosen. There is
- * deliberately no endpoint that lists staff for this page.
+ * The page used to open with four "Choose your panel" cards and a button that
+ * read "Sign in as <role>". Picking a card never decided anything -- the
+ * account's own role, from the API, always chose where the person landed --
+ * so the cards were a step with no effect. Now there is an email, a password
+ * and "Sign in"; the role that comes back with the session (user.homePath)
+ * opens the right panel.
  */
-type Panel = { role: RoleKey; label: string; blurb: string };
-
-const PANELS: Panel[] = [
-  { role: "sales", label: "Sales",
-    blurb: "Takes customer orders and follows up on payments." },
-  { role: "order-dept", label: "Order Department",
-    blurb: "Checks stock, packs orders, moves goods and books deliveries." },
-  { role: "accountant", label: "Accountant",
-    blurb: "Records money in and out, keeps the ledgers and statements." },
-  { role: "super-admin", label: "Super Admin",
-    blurb: "Sees everything, plus users, setup and backup." },
-];
-
 function LoginForm() {
-  const companyName = useCompanyName();
   const router = useRouter();
-  const { resolvedTheme } = useTheme();
 
   const searchParams = useSearchParams();
   const [showPassword, setShowPassword] = React.useState(false);
   const [serverError, setServerError] = React.useState<string | null>(null);
-  const [selected, setSelected] = React.useState<RoleKey>("sales");
   /* Bumped on every failed attempt so the error box shakes again, not only the first time. */
   const [attempt, setAttempt] = React.useState(0);
 
@@ -96,12 +63,6 @@ function LoginForm() {
     resolver: vizoResolver(LoginSchema),
     defaultValues: { email: "", password: "", remember: true },
   });
-
-  function choosePanel(panel: Panel) {
-    setSelected(panel.role);
-    setServerError(null);
-    form.setFocus("email");
-  }
 
   async function onSubmit(data: LoginForm) {
     setServerError(null);
@@ -154,20 +115,16 @@ function LoginForm() {
 
   return (
     <div className="min-h-screen grid lg:grid-cols-2 bg-white dark:bg-navy-950 font-sans text-navy-900 dark:text-white antialiased">
-      {/* ── LEFT: panels + form ───────────────────────────────── */}
-      <div className="flex flex-col px-6 py-10 sm:px-10 lg:px-14 xl:px-20 relative">
-        <div className={cn("flex items-center justify-between mb-10", s.rise)} style={at(0)}>
-          <div className="flex items-center gap-2.5">
-            <Image
-              src={resolvedTheme === "dark" ? "/vizo-logo-dark.jpg" : "/vizo-logo.png"}
-              alt="AdvPOS" width={36} height={36}
-              className="rounded-lg object-cover"
-            />
-            <div>
+      {/* ── LEFT: brand + form ────────────────────────────────── */}
+      <div className="flex flex-col px-6 py-8 sm:px-10 lg:px-14 xl:px-20 relative">
+        <div className={cn("flex items-center justify-between", s.rise)} style={at(0)}>
+          <div className="flex items-center gap-3">
+            <VizoLogo height={48} priority />
+            <div className="hidden sm:block border-l border-slate-200 dark:border-navy-800 pl-3">
               <div className="text-base font-bold leading-none">
-                Adv<span className="text-brand-yellow">POS</span>
+                Vizo <span className="text-brand-yellow">Sales</span>
               </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 Sales · Inventory · Accounting
               </div>
             </div>
@@ -175,67 +132,37 @@ function LoginForm() {
           <ThemeToggle />
         </div>
 
-        <div className="flex-1 flex flex-col justify-center max-w-lg w-full mx-auto lg:mx-0">
-          <div className={cn("mb-6", s.rise)} style={at(1)}>
-            <h1 className="text-3xl font-bold tracking-tight">Choose your panel</h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
-              Each role sees a different app. Pick yours, then sign in with your own email and password.
+        <div className="flex-1 flex flex-col justify-center w-full max-w-md mx-auto py-10">
+          <div className={cn("mb-8", s.rise)} style={at(1)}>
+            <h1 className="text-4xl font-bold tracking-tight">Welcome back</h1>
+            <p className="text-base text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
+              Sign in to {PRODUCT_NAME} with your work email and password.
             </p>
           </div>
 
-          {/* Role panels */}
-          <div className="grid sm:grid-cols-2 gap-2.5 mb-6">
-            {PANELS.map((account, i) => {
-              const Icon = PANEL_ICON[account.role];
-              const tone = PANEL_TONE[account.role];
-              const active = selected === account.role;
-              return (
-                <button
-                  key={account.role}
-                  type="button"
-                  onClick={() => choosePanel(account)}
-                  aria-pressed={active}
-                  style={at(2 + i)}
-                  className={cn(
-                    "text-left p-3.5 rounded-xl border-2", s.rise, s.panelCard,
-                    active
-                      ? tone.ring
-                      : "border-slate-200 dark:border-navy-800 hover:border-slate-300 dark:hover:border-navy-600"
-                  )}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className={cn("size-8 rounded-lg flex items-center justify-center flex-shrink-0", tone.chip, s.panelIcon)}>
-                      <Icon className="size-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-semibold truncate">{account.label}</div>
-                    </div>
-                    {active && <Check key={account.role} className={cn("size-4 text-brand-yellow flex-shrink-0", s.pop)} />}
-                  </div>
-                  <p className="text-2xs text-slate-500 dark:text-slate-400 mt-2 leading-snug">
-                    {account.blurb}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-
           {serverError && (
-            <div key={attempt} role="alert" className={cn("mb-5 flex items-start gap-2.5 p-3 rounded-lg bg-danger/5 border border-danger/30 text-sm", s.shake)}>
+            <div key={attempt} role="alert" className={cn("mb-5 flex items-start gap-2.5 p-3.5 rounded-xl bg-danger/5 border border-danger/30 text-sm", s.shake)}>
               <AlertCircle className="size-4 text-danger flex-shrink-0 mt-0.5" />
               <div className="text-danger-dark dark:text-danger-light">{serverError}</div>
             </div>
           )}
 
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className={cn("space-y-4", s.rise)} style={at(6)} noValidate>
+            <form onSubmit={form.handleSubmit(onSubmit)} className={cn("space-y-5", s.rise)} style={at(2)} noValidate>
               <FormField control={form.control} name="email" render={({ field }) => (
                 <FormItem>
-                  <FormLabel required>Email address</FormLabel>
+                  <FormLabel required className="text-sm">Email address</FormLabel>
                   <FormControl>
                     <div className="relative">
-                      <Mail className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                      <Input type="email" placeholder="you@advpos.pk" autoComplete="email" className="pl-9 tabular" {...field} />
+                      <Mail className="size-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                      <Input
+                        type="email"
+                        placeholder="you@vizo.com.pk"
+                        autoComplete="email"
+                        autoFocus
+                        className="h-12 pl-11 text-base rounded-xl tabular"
+                        {...field}
+                      />
                     </div>
                   </FormControl>
                   <FormMessage />
@@ -245,28 +172,28 @@ function LoginForm() {
               <FormField control={form.control} name="password" render={({ field }) => (
                 <FormItem>
                   <div className="flex items-center justify-between mb-1.5">
-                    <FormLabel required className="!mb-0">Password</FormLabel>
-                    <Link href="/forgot-password" className="text-xs text-brand-yellow hover:underline font-medium">
+                    <FormLabel required className="!mb-0 text-sm">Password</FormLabel>
+                    <Link href="/forgot-password" className="text-sm text-brand-yellow-700 dark:text-brand-yellow hover:underline font-medium">
                       Forgot password?
                     </Link>
                   </div>
                   <FormControl>
                     <div className="relative">
-                      <Lock className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                      <Lock className="size-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                       <Input
                         type={showPassword ? "text" : "password"}
                         placeholder="Enter your password"
                         autoComplete="current-password"
-                        className="pl-9 pr-10 tabular"
+                        className="h-12 pl-11 pr-12 text-base rounded-xl tabular"
                         {...field}
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((v) => !v)}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-navy-800 text-slate-400"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-navy-800 text-slate-400"
                         aria-label={showPassword ? "Hide password" : "Show password"}
                       >
-                        {showPassword ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                        {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                       </button>
                     </div>
                   </FormControl>
@@ -285,24 +212,41 @@ function LoginForm() {
                 </FormItem>
               )} />
 
-              <Button type="submit" variant="accent" size="lg" className={cn("w-full font-semibold", s.shine)} disabled={form.formState.isSubmitting}>
+              <Button
+                type="submit"
+                variant="accent"
+                size="lg"
+                className={cn("w-full h-12 rounded-xl text-base font-semibold [&_svg]:size-5", s.shine)}
+                disabled={form.formState.isSubmitting}
+              >
                 {form.formState.isSubmitting ? (
-                  <><Loader2 className="size-4 animate-spin" /> Signing in…</>
+                  <><Loader2 className="animate-spin" /> Signing in…</>
                 ) : (
-                  <>Sign in as {roleLabel(selected)} <ArrowRight className="size-4" /></>
+                  <>Sign in <ArrowRight /></>
                 )}
               </Button>
             </form>
           </Form>
 
-          {/* The Privacy / Terms / Help links went nowhere (href="#") and there
-              are no such pages, so they are gone. The year is today's -- the
-              page is prerendered, so the build year may differ for a moment
-              after New Year; suppressHydrationWarning covers exactly that. */}
-          <div className={cn("mt-8 pt-5 border-t border-slate-200 dark:border-navy-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400", s.rise)} style={at(8)}>
-            <div suppressHydrationWarning>© {new Date().getFullYear()} {companyName}</div>
+          <div className={cn("mt-6 flex items-start gap-2.5 rounded-xl bg-slate-50 dark:bg-navy-900/60 border border-slate-200/70 dark:border-navy-800 p-3.5", s.rise)} style={at(3)}>
+            <ShieldCheck className="size-4 text-success flex-shrink-0 mt-0.5" />
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Your account opens your own panel — Sales, Order Department, Accounts
+              or Admin — on its own. Trouble signing in? Ask your administrator.
+            </p>
           </div>
         </div>
+
+        {/* The year is today's -- the page is prerendered, so the build year
+            may differ for a moment after New Year; suppressHydrationWarning
+            covers exactly that. */}
+        <footer
+          className={cn("pt-5 border-t border-slate-200 dark:border-navy-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-2xs text-slate-400 dark:text-slate-500", s.rise)}
+          style={at(4)}
+        >
+          <div suppressHydrationWarning>© {new Date().getFullYear()} {PRODUCT_NAME}</div>
+          <CorewellCredit />
+        </footer>
       </div>
 
       {/* ── RIGHT: what each panel does ──────────────────────── */}
@@ -385,15 +329,6 @@ function LoginForm() {
       <Toaster />
     </div>
   );
-}
-
-function roleLabel(role: RoleKey) {
-  switch (role) {
-    case "sales": return "Sales";
-    case "order-dept": return "Order Department";
-    case "accountant": return "Accountant";
-    case "super-admin": return "Super Admin";
-  }
 }
 
 function FlowStep({ n, title, body }: { n: number; title: string; body: string }) {

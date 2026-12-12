@@ -2,19 +2,19 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import Link from "next/link";
 import axios from "axios";
 import { useForm } from "react-hook-form";
 import { vizoResolver } from "@/lib/zod-resolver";
 import { z } from "zod";
 import { Lock, Eye, EyeOff, ShieldCheck, Loader2, Check, X, AlertCircle } from "lucide-react";
-import { useTheme } from "next-themes";
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage, FormDescription } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Toaster, toast } from "@/components/ui/toaster";
+import { VizoLogo } from "@/components/brand/vizo-logo";
+import { CorewellCredit } from "@/components/brand/corewell-credit";
 import {
   API_BASE_URL, clearSession, getToken, type SessionUser,
 } from "@/components/providers/session-provider";
@@ -70,7 +70,6 @@ function storedUser(): SessionUser | null {
 
 export default function SetupPage() {
   const router = useRouter();
-  const { resolvedTheme } = useTheme();
   const [show, setShow] = React.useState(false);
   /* null while asking the API; then whether this is a temporary password. */
   const [temporary, setTemporary] = React.useState<boolean | null>(null);
@@ -152,8 +151,8 @@ export default function SetupPage() {
     <div className="min-h-screen bg-white dark:bg-navy-950 font-sans text-navy-900 dark:text-white antialiased flex flex-col">
       <header className="flex items-center justify-between p-4 sm:p-6">
         <Link href="/login" className="flex items-center gap-2.5">
-          <Image src={resolvedTheme === "dark" ? "/vizo-logo-dark.jpg" : "/vizo-logo.png"} alt="AdvPOS" width={32} height={32} className="rounded-lg object-cover" />
-          <span className="text-base font-bold">Adv<span className="text-brand-yellow">POS</span></span>
+          <VizoLogo height={36} />
+          <span className="text-base font-bold">Vizo <span className="text-brand-yellow">Sales</span></span>
         </Link>
         <ThemeToggle />
       </header>
@@ -253,6 +252,11 @@ export default function SetupPage() {
           )}
         </div>
       </main>
+
+      <footer className="px-6 py-4 text-center text-2xs" suppressHydrationWarning>
+        <span className="text-slate-400 dark:text-slate-500">© {new Date().getFullYear()} Vizo Sales · </span>
+        <CorewellCredit variant="short" />
+      </footer>
 
       <Toaster />
     </div>

@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { API_BASE_URL, authHeader } from "@/components/providers/session-provider";
 import { formatMoney, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { CorewellCredit } from "@/components/brand/corewell-credit";
 
 /* GET /parties/{id}/statement?from=&to=
    Everything here used to be assembled in the browser out of src/data —
@@ -271,7 +272,10 @@ export default function PartyStatementPage() {
 
             <div className="mt-6 pt-4 border-t border-slate-200 dark:border-navy-700 text-2xs text-slate-500 dark:text-slate-400">
               Credit limit {formatMoney(data.party.creditLimit)} · {data.party.creditDays} days.
-              Please quote the entry number when settling. Raised from AdvPOS.
+              Please quote the entry number when settling. Raised from Vizo Sales.
+              <span className="block mt-1 text-slate-400 dark:text-slate-500">
+                <CorewellCredit variant="text" />
+              </span>
             </div>
           </CardBody>
         </Card>

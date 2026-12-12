@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { VizoLogo } from "@/components/brand/vizo-logo";
+import { CorewellCredit } from "@/components/brand/corewell-credit";
 import { usePathname } from "next/navigation";
 import * as Collapsible from "@radix-ui/react-collapsible";
 import { ChevronDown, PanelLeftClose, PanelLeft } from "lucide-react";
@@ -140,26 +141,14 @@ export function Sidebar({
         {/* Brand */}
         <div className="h-16 flex items-center gap-3 px-4 border-b border-slate-200 dark:border-navy-800 flex-shrink-0">
           <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
-            {/* The logo is a wide wordmark (368 x 182): it is fitted whole into
-                a 2:1 box rather than cropped into a square (the owner, 8 Nov). */}
-            <div className={cn("relative rounded-md overflow-hidden flex-shrink-0", collapsed ? "w-10 h-6" : "w-[88px] h-11")}>
-              <Image
-                src="/vizo-logo.png"
-                alt={companyName || "Logo"}
-                fill
-                sizes="88px"
-                className="object-contain dark:hidden"
-                priority
-              />
-              <Image
-                src="/vizo-logo-dark.jpg"
-                alt={companyName || "Logo"}
-                fill
-                sizes="88px"
-                className="object-contain hidden dark:block"
-                priority
-              />
-            </div>
+            {/* The wide wordmark (368 x 182) is fitted whole, never cropped
+                (the owner, 8 Nov). Collapsed, there is room for the battery
+                mark only (the owner, 12 Dec). */}
+            {collapsed ? (
+              <VizoLogo variant="mark" height={36} priority className="mx-auto" />
+            ) : (
+              <VizoLogo height={44} priority />
+            )}
             {!collapsed && (
               <div className="min-w-0">
                 <div className="text-sm font-bold text-navy-900 dark:text-white leading-tight truncate min-h-[1.25em]">
@@ -189,8 +178,9 @@ export function Sidebar({
         {/* Footer */}
         <div className="px-3 py-3 border-t border-slate-200 dark:border-navy-800 flex items-center justify-between flex-shrink-0">
           {!collapsed && (
-            <div className="text-2xs text-slate-400 dark:text-slate-500">
-              v2.0 · Build 2026.05
+            <div className="min-w-0 text-2xs leading-snug">
+              <div className="text-slate-400 dark:text-slate-500">Vizo Sales · v2.0</div>
+              <CorewellCredit variant="short" className="text-[10px]" />
             </div>
           )}
           <button
