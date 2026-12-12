@@ -75,6 +75,18 @@ export default function PurchaseInvoicesPage() {
 
   const totalPayable = rows.reduce((s, p) => s + p.balance, 0);
   const overdue = rows.filter((p) => p.status === "OVERDUE");
+  /* Still owed and falling due between today and a week from today.
+     Dates come as yyyy-mm-dd, so plain string comparison orders them. */
+  const dueSoon = React.useMemo(() => {
+    const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const today = new Date();
+    const from = day(today);
+    const to = day(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7));
+    return rows
+      .filter((p) => p.balance > 0 && !p.isOverdue && p.status !== "VOID")
+      .filter((p) => { const due = (p.dueDate ?? "").slice(0, 10); return due >= from && due <= to; })
+      .reduce((s, p) => s + p.balance, 0);
+  }, [rows]);
 
   const columns: Column<PI>[] = [
     { key: "invoiceNo", header: "Invoice #", cell: (p) => (
@@ -151,7 +163,7 @@ export default function PurchaseInvoicesPage() {
         </Card>
         <Card className="p-4">
           <div className="text-2xs uppercase font-semibold tracking-wider text-slate-500 dark:text-slate-400">Due in 7 days</div>
-          <div className="text-2xl tabular font-bold text-warning mt-1">PKR 8.4L</div>
+          <div className="text-2xl tabular font-bold text-warning mt-1">{formatCompact(dueSoon)}</div>
         </Card>
       </div>
 
