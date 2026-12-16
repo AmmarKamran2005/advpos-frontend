@@ -37,6 +37,10 @@ const ALL: RoleKey[] = [
 
 /** Reachable without signing in. */
 const PUBLIC_PATHS = [
+  /* For search engines (the owner, 16 Dec: SEO). "/" itself, the public home
+     page, is handled below: it is public only while signed out. */
+  "/robots.txt",
+  "/sitemap.xml",
   "/login",
   "/forgot-password",
   "/reset-password",
@@ -272,12 +276,13 @@ export function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  /* "/" is a server redirect to /login in page.tsx; send signed-in people
-     straight to their own home instead of bouncing them through the form.
-     Same order-dept exception as the "/login" case just above. */
+  /* "/" is the PUBLIC HOME PAGE now (16 Dec: SEO) -- what a search engine and
+     a first-time visitor read. Signed-in people still go straight to their own
+     home; same order-dept exception as the "/login" case just above. */
   if (pathname === "/") {
+    if (!signedIn) return NextResponse.next();
     const url = req.nextUrl.clone();
-    url.pathname = signedIn ? (role === "order-dept" ? "/packing" : "/dashboard") : "/login";
+    url.pathname = role === "order-dept" ? "/packing" : "/dashboard";
     return NextResponse.redirect(url);
   }
 
