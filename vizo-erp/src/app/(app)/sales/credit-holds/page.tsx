@@ -6,7 +6,7 @@ import Link from "next/link";
 import axios from "axios";
 import {
   AlertTriangle, ShieldCheck, X, Eye, AlertCircle, MessageCircle,
-  RefreshCw, Loader2, Users, Wallet,
+  RefreshCw, Loader2, Pencil, Users, Wallet,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody } from "@/components/ui/card";
@@ -248,6 +248,9 @@ export default function CreditHoldsPage() {
                       </Button>
                       <Button variant="ghost" size="md" asChild>
                         <Link href={`/sales/orders/${o.id}`}><Eye />Review</Link>
+                      </Button>
+                      <Button variant="ghost" size="md" className="gap-1.5" asChild>
+                        <Link href={`/sales/orders/${o.id}/edit`}><Pencil />Edit</Link>
                       </Button>
                       <Button variant="ghost" size="md" className="gap-1.5 text-danger" onClick={() => setCancel(o)} disabled={busy}>
                         <X />Cancel

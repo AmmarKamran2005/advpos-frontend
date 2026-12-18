@@ -8,7 +8,7 @@ import axios from "axios";
 import {
   MoreHorizontal, AlertCircle, CheckCircle2,
   FileText, Clock, MapPin, Phone, AlertTriangle, ArrowRight, Printer, ReceiptText,
-  MessageCircle, Download, RefreshCw, ShieldCheck, XCircle, Loader2, User as UserIcon,
+  MessageCircle, Download, RefreshCw, ShieldCheck, XCircle, Loader2, Pencil, User as UserIcon,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody } from "@/components/ui/card";
@@ -329,9 +329,16 @@ export default function OrderDetailPage() {
             )}
 
             {isCreditHold && runsTheFloor ? (
-              <Button variant="accent" size="md" className="gap-1.5" onClick={() => setOverride(true)} disabled={busy}>
-                <ShieldCheck />Release hold
-              </Button>
+              <>
+                {perms?.canEdit && (
+                  <Button variant="ghost" size="md" className="gap-1.5" asChild>
+                    <Link href={`/sales/orders/${order.id}/edit`}><Pencil />Edit</Link>
+                  </Button>
+                )}
+                <Button variant="accent" size="md" className="gap-1.5" onClick={() => setOverride(true)} disabled={busy}>
+                  <ShieldCheck />Release hold
+                </Button>
+              </>
             ) : (
               /* Every other case -- the next step, the free-choice dropdown,
                  edit, delete, and the rep's application for permission. */
@@ -428,8 +435,14 @@ export default function OrderDetailPage() {
                   Outstanding {formatMoney(order.outstanding)} · limit {formatMoney(order.creditLimit)} · this order {formatMoney(order.total)}
                 </p>
                 {runsTheFloor && (
-                  <div className="mt-3 flex items-center gap-2">
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
                     <Button variant="accent" size="sm" onClick={() => setOverride(true)} disabled={busy}>Release with a reason</Button>
+                    {/* Bring it down first, then release it. */}
+                    {perms?.canEdit && (
+                      <Button variant="outline" size="sm" className="gap-1.5" asChild>
+                        <Link href={`/sales/orders/${order.id}/edit`}><Pencil />Edit order</Link>
+                      </Button>
+                    )}
                     <Button variant="ghost" size="sm" onClick={() => setCancel(true)} disabled={busy}>Cancel order</Button>
                   </div>
                 )}
