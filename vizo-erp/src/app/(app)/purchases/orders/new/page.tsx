@@ -23,6 +23,7 @@ import { ProductImage } from "@/components/products/product-image";
 import { PoLineCard, lineParts, lineProblem, type PoLine, type LogisticsOption } from "@/components/purchases/po-line-card";
 import { LogisticsDialog } from "@/components/purchases/logistics-manager";
 import { todayISO } from "@/lib/dates";
+import { readPrefill } from "@/lib/stock-prefill";
 import { formatMoney } from "@/lib/format";
 import { num, round2, saleOf } from "@/lib/pricing";
 
@@ -57,6 +58,20 @@ type Lookups = {
   logistics: LogisticsOption[]; products: LookupProduct[];
 };
 
+/** A line with its five boxes open on what the database holds for the item. */
+function newLine(p: LookupProduct, qty: number, logistics: LogisticsOption[]): PoLine {
+  return {
+    key: `${p.id}-${Date.now()}`,
+    productId: p.id, name: p.name, sku: p.sku, imageUrl: p.imageUrl, currentSale: p.salePrice,
+    qty: String(qty),
+    cost: String(p.costPrice), duty: String(p.dutyPrice), fs: String(p.fsPrice),
+    margin1: String(p.margin1Price), margin2: String(p.margin2Price),
+    dutyAccountId: logistics.length === 1 ? String(logistics[0].id) : "",
+    dutyNote: "", fsNote: "", margin1Note: "", margin2Note: "",
+    decision: null,
+  };
+}
+
 function apiMessage(e: unknown, fallback: string) {
   if (axios.isAxiosError(e) && e.response) return (e.response.data as { message?: string })?.message ?? fallback;
   return "Cannot reach the server.";
@@ -81,6 +96,9 @@ export default function NewPurchaseOrderPage() {
   const [saving, setSaving] = React.useState(false);
   const [showErrors, setShowErrors] = React.useState(false);
 
+  /* Once only: Refresh must not put back what the person has since changed. */
+  const prefilled = React.useRef(false);
+
   const load = React.useCallback(async (keepLocation = false) => {
     try {
       const res = await axios.get<Lookups>(`${API_BASE_URL}/purchases/lookups`, { headers: authHeader() });
@@ -88,7 +106,21 @@ export default function NewPurchaseOrderPage() {
         suppliers: res.data.suppliers ?? [], locations: res.data.locations ?? [],
         logistics: res.data.logistics ?? [], products: res.data.products ?? [],
       });
-      if (!keepLocation) setLocationId(res.data.locations?.[0]?.id ?? 0);
+      /* Opened from an order's stock warning: the items nobody has, how many,
+         and the place that needs them. Supplier and prices are still to choose. */
+      const ask = readPrefill();
+      const prefill = !prefilled.current && ask.items.length > 0;
+      prefilled.current = true;
+      if (prefill) {
+        setLines(ask.items.flatMap((i) => {
+          const p = res.data.products?.find((x) => x.id === i.productId);
+          return p ? [newLine(p, i.qty, res.data.logistics ?? [])] : [];
+        }));
+        if (ask.order) setNotes(`For order ${ask.order}`);
+      }
+      if (!keepLocation)
+        setLocationId((prefill && res.data.locations?.find((l) => l.id === ask.to)?.id)
+          || (res.data.locations?.[0]?.id ?? 0));
       setError(null);
     } catch (e) {
       setError(apiMessage(e, "Could not load suppliers, locations and products."));
@@ -117,17 +149,7 @@ export default function NewPurchaseOrderPage() {
       toast.info("That item is already on this order — change its quantity instead.");
       return;
     }
-    /* The five boxes open with what the database holds for the item. */
-    setLines((ls) => [...ls, {
-      key: `${id}-${Date.now()}`,
-      productId: id, name: p.name, sku: p.sku, imageUrl: p.imageUrl, currentSale: p.salePrice,
-      qty: "1",
-      cost: String(p.costPrice), duty: String(p.dutyPrice), fs: String(p.fsPrice),
-      margin1: String(p.margin1Price), margin2: String(p.margin2Price),
-      dutyAccountId: lookups.logistics.length === 1 ? String(lookups.logistics[0].id) : "",
-      dutyNote: "", fsNote: "", margin1Note: "", margin2Note: "",
-      decision: null,
-    }]);
+    setLines((ls) => [...ls, newLine(p, 1, lookups.logistics)]);
   }
 
   const updateLine = (key: string, next: PoLine) => setLines((ls) => ls.map((l) => (l.key === key ? next : l)));

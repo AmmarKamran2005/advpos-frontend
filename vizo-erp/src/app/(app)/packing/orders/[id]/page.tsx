@@ -15,6 +15,7 @@ import { API_BASE_URL, authHeader } from "@/components/providers/session-provide
 import { apiMessage } from "@/components/ledgers/ledger-kit";
 import { formatDate, formatMoney } from "@/lib/format";
 import { statusVariant } from "@/components/packing/recent-orders";
+import { StockWarning } from "@/components/sales/stock-warning";
 
 /* ───────────────────────────────────────────────────────────────────────────
    ONE ORDER, READ-ONLY, FOR THE ORDER DESK -- opened from "This week" on the
@@ -80,6 +81,8 @@ export default function OrderDeskOrderPage() {
           </div>
         }
       />
+
+      <StockWarning orderId={o.id} orderNo={o.orderNo} />
 
       {packable && (
         <Card className="p-3 mb-4 border-brand-yellow/50 bg-brand-yellow/5 text-sm text-navy-900 dark:text-white">

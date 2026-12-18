@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { vizoResolver } from "@/lib/zod-resolver";
 import { toast } from "@/components/ui/toaster";
 import { API_BASE_URL, authHeader } from "@/components/providers/session-provider";
+import { readPrefill } from "@/lib/stock-prefill";
 import { ProductImage } from "@/components/products/product-image";
 
 /* GET /inventory/lookups. The product picker and both location dropdowns used
@@ -86,14 +87,31 @@ export default function NewTransferPage() {
   const fromId = form.watch("fromLocationId");
   const toId = form.watch("toLocationId");
 
+  /* Once only: Refresh must not put back what the person has since changed. */
+  const prefilled = React.useRef(false);
+
   const load = React.useCallback(async () => {
     try {
       const res = await axios.get<Lookups>(`${API_BASE_URL}/inventory/lookups`, { headers: authHeader() });
       const locs = res.data.locations ?? [];
       setLookups({ products: res.data.products ?? [], locations: locs });
-      /* Default off the real rows rather than assuming ids 1 and 2 exist. */
-      form.setValue("fromLocationId", locs[0]?.id ?? 0);
-      form.setValue("toLocationId", locs[1]?.id ?? locs[0]?.id ?? 0);
+      const ask = readPrefill();
+      const known = (id: number | null) => locs.find((l) => l.id === id)?.id;
+      if (!prefilled.current && ask.items.length > 0) {
+        /* Opened from an order's stock warning: route and items are filled in. */
+        form.setValue("fromLocationId", known(ask.from) ?? locs[0]?.id ?? 0);
+        form.setValue("toLocationId", known(ask.to) ?? locs[1]?.id ?? 0);
+        form.setValue("items", ask.items.flatMap((i) => {
+          const p = res.data.products?.find((x) => x.id === i.productId);
+          return p ? [{ productId: p.id, name: p.name, sku: p.sku, qty: i.qty }] : [];
+        }));
+        if (ask.order) form.setValue("notes", `For order ${ask.order}`);
+      } else if (!prefilled.current) {
+        /* Default off the real rows rather than assuming ids 1 and 2 exist. */
+        form.setValue("fromLocationId", locs[0]?.id ?? 0);
+        form.setValue("toLocationId", locs[1]?.id ?? locs[0]?.id ?? 0);
+      }
+      prefilled.current = true;
       setError(null);
     } catch (e) {
       setError(apiMessage(e, "Could not load products and locations."));

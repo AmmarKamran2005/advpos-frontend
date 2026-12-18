@@ -25,6 +25,7 @@ import { ProductImage } from "@/components/products/product-image";
 import { RecentOrders, statusVariant } from "@/components/packing/recent-orders";
 import { formatMoney, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { StockWarning } from "@/components/sales/stock-warning";
 import { fetchOrderStock, qtyAt, shortAt, type OrderStock } from "@/components/sales/order-stock";
 
 /* ───────────────────────────────────────────────────────────────────────────
@@ -619,6 +620,7 @@ export default function PackingPage() {
           every order handed to the desk (AT_ORDER_DEPT) however old -- no
           money on it (components/packing/recent-orders.tsx). Its Pack
           buttons fill the boxes below. */}
+      {order && <StockWarning key={order.id} orderId={order.id} orderNo={order.orderNo} version={order} />}
       <RecentOrders onPack={packFromList} onEdit={(id) => void openEditForm(id)} refreshKey={recentKey} />
 
       {error ? (

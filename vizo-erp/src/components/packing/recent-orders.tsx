@@ -11,6 +11,7 @@ import { StatusPill, type BadgeProps } from "@/components/ui/badge";
 import { API_BASE_URL, authHeader } from "@/components/providers/session-provider";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { StockWarningMark, useStockWarnings } from "@/components/sales/stock-warning";
 
 /* ───────────────────────────────────────────────────────────────────────────
    "THIS WEEK" -- the top of the Packing page.
@@ -83,6 +84,7 @@ export function RecentOrders({
   const [error, setError] = React.useState(false);
   const [open, setOpen] = React.useState(true);
   const [all, setAll] = React.useState(false);
+  const short = useStockWarnings(refreshKey);
 
   React.useEffect(() => {
     axios.get<{ items: Recent[] }>(`${API_BASE_URL}/packing/recent`, { headers: authHeader() })
@@ -134,7 +136,7 @@ export function RecentOrders({
                   <PackageCheck className="size-3.5" /> Ready for packing
                 </div>
                 <ul className="divide-y divide-slate-100 dark:divide-navy-700/60">
-                  {ready.map((r) => <Row key={r.id} r={r} ready onPack={onPack} onEdit={onEdit} />)}
+                  {ready.map((r) => <Row key={r.id} r={r} ready shortItems={short.get(r.id)} onPack={onPack} onEdit={onEdit} />)}
                 </ul>
               </div>
             )}
@@ -144,7 +146,7 @@ export function RecentOrders({
                   {dayLabel(g.day)}
                 </div>
                 <ul className="divide-y divide-slate-100 dark:divide-navy-700/60">
-                  {g.items.map((r) => <Row key={r.id} r={r} ready={false} onPack={onPack} onEdit={onEdit} />)}
+                  {g.items.map((r) => <Row key={r.id} r={r} ready={false} shortItems={short.get(r.id)} onPack={onPack} onEdit={onEdit} />)}
                 </ul>
               </div>
             ))}
@@ -161,8 +163,8 @@ export function RecentOrders({
   );
 }
 
-function Row({ r, ready, onPack, onEdit }: {
-  r: Recent; ready: boolean; onPack: (orderId: number) => void; onEdit: (orderId: number) => void;
+function Row({ r, ready, shortItems, onPack, onEdit }: {
+  r: Recent; ready: boolean; shortItems: number | undefined; onPack: (orderId: number) => void; onEdit: (orderId: number) => void;
 }) {
   return (
     <li className={cn(
@@ -193,6 +195,7 @@ function Row({ r, ready, onPack, onEdit }: {
           <span>·</span>
           <span className="tabular">{r.itemCount} item{r.itemCount === 1 ? "" : "s"}</span>
           {ready && <><span>·</span><span>{formatDate(r.createdAt)}</span></>}
+          <StockWarningMark shortItems={shortItems} />
         </div>
       </Link>
       {r.status === "DISPATCHED" ? (

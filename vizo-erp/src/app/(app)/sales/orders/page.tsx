@@ -127,6 +127,7 @@ function apiMessage(e: unknown, fallback: string) {
 import { formatMoney, formatDate } from "@/lib/format";
 import { statusLabel } from "@/lib/labels";
 import { cn } from "@/lib/utils";
+import { StockWarningMark, useStockWarnings } from "@/components/sales/stock-warning";
 
 /** The stages a rep actually thinks in, not every enum value. */
 const TABS = [
@@ -193,6 +194,8 @@ export default function OrdersPage() {
      name dropped the ones a rep keyed in for a colleague. Everyone else gets
      every order, the accountant included. */
   const scope = all;
+
+  const short = useStockWarnings(all);
 
   const [search, setSearch] = React.useState("");
   const [tab, setTab] = React.useState<TabKey>("ALL");
@@ -321,14 +324,16 @@ export default function OrdersPage() {
         </Card>
       ) : (
         <div className="space-y-2">
-          {rows.map((o) => <OrderCard key={o.id} order={o} onDone={load} />)}
+          {rows.map((o) => <OrderCard key={o.id} order={o} shortItems={short.get(o.id)} onDone={load} />)}
         </div>
       )}
     </>
   );
 }
 
-function OrderCard({ order, onDone }: { order: Order; onDone: () => void | Promise<void> }) {
+function OrderCard({ order, shortItems, onDone }: {
+  order: Order; shortItems: number | undefined; onDone: () => void | Promise<void>;
+}) {
   const balance = order.total - order.paidAmount;
   const paidPct = order.total > 0 ? Math.round((order.paidAmount / order.total) * 100) : 0;
 
@@ -359,6 +364,7 @@ function OrderCard({ order, onDone }: { order: Order; onDone: () => void | Promi
             <StatusPill variant={getStatusVariant(order.status)}>
               {statusLabel(order.status)}
             </StatusPill>
+            <StockWarningMark shortItems={shortItems} />
             {order.deliveryState && order.deliveryState !== "NOT_DISPATCHED" && (
               <StatusPill variant={DELIVERY_STATE_VARIANT[order.deliveryState]}>
                 {statusLabel(order.deliveryState)}

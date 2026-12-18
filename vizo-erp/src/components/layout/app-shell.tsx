@@ -119,7 +119,9 @@ function ShellBody({
           onOpenSidebar={() => setMobileOpen(true)}
           onRemount={() => setRefreshKey((k) => k + 1)}
         />
-        <main className="flex-1 overflow-y-auto">
+        {/* A stock warning sticks under the top bar; inside an overflow box
+            that never scrolls itself it would not. */}
+        <main className="flex-1 overflow-y-auto has-[[data-stock-warning]]:overflow-visible">
           <div className="p-4 sm:p-6 max-w-[1600px] mx-auto w-full">
             <React.Fragment key={refreshKey}>{children}</React.Fragment>
           </div>

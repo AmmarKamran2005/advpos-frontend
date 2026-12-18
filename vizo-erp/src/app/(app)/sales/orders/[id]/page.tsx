@@ -29,6 +29,7 @@ import { formatMoney, formatDate, formatNumber, formatRelative } from "@/lib/for
 import { toast } from "@/components/ui/toaster";
 import { cn } from "@/lib/utils";
 import { statusLabel } from "@/lib/labels";
+import { StockWarning } from "@/components/sales/stock-warning";
 import {
   OrderChain, OrderWorkflowActions,
   type Workflow, type OrderPermissions,
@@ -406,6 +407,9 @@ export default function OrderDetailPage() {
           </>
         }
       />
+
+      {/* Items the dispatch place cannot cover, from the first status on. */}
+      <StockWarning orderId={order.id} orderNo={order.orderNo} version={order} />
 
       {/* Credit hold */}
       {isCreditHold && (
